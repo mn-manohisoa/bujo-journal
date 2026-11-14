@@ -8,7 +8,7 @@
 ## 1. Arborescence et responsables
 
 ```
-bujo_project/
+bujo-journal/
 ├── .github/workflows/ci.yml     Manohisoa : PEP 8, docstrings, tests, couverture
 ├── bujo/
 │   ├── __init__.py              exports publics (modifié par PR commune)
@@ -27,7 +27,9 @@ bujo_project/
 │   └── test_logger.py           Manohisoa
 ├── docs/                        Joseph : documentation Sphinx
 ├── examples/demo.py             Manohisoa : scénario d'utilisation, régénère logs/
-├── logs/                        versionné (debug.log, error.log), demandé par l'énoncé
+├── logs/                        versionné (debug.log, error.log)
+│   ├── debug.log              
+│   └── error.log         
 ├── CONTRAT.md, GUIDE_EQUIPE.md
 ├── README.md                    Manohisoa
 ├── requirements.txt, environment.yml, .flake8, .pydocstyle, .gitignore   Manohisoa
