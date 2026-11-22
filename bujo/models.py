@@ -42,7 +42,10 @@ class Signifier(Enum):
 
     NONE = ""
     PRIORITY = "*"
-  ALLOWED_TRANSITIONS: dict[TaskStatus, frozenset[TaskStatus]] = {
+    IDEA = "!"
+
+
+ALLOWED_TRANSITIONS: dict[TaskStatus, frozenset[TaskStatus]] = {
     TaskStatus.TODO: frozenset({
         TaskStatus.DONE,
         TaskStatus.ABANDONED,
@@ -65,14 +68,17 @@ TASK_SYMBOLS: dict[TaskStatus, str] = {
 
 EVENT_SYMBOL: str = "○"
 NOTE_SYMBOL: str = "–"
+
 WEEKDAYS: tuple[str, ...] = (
     "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche",
 )
 
 MONTHS: tuple[str, ...] = (
-    "janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre", 
+    "janvier", "février", "mars", "avril", "mai", "juin",
+    "juillet", "août", "septembre", "octobre", "novembre", "décembre",
 )
-    IDEA = "!"
+
+
 def validate_name(name: str) -> str:
     """Nettoie et contrôle qu'un libellé n'est pas vide.
 
