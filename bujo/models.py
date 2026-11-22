@@ -160,12 +160,16 @@ def validate_time(value: Any) -> time:
             InvalidDateError: Si `log_date` ou `created_at` est invalide.
             PersistenceError: Si `entry_id` fourni est invalide.
         """
-        self._name: str = validate_name(name)
+       self._name: str = validate_name(name)
         self.description: str = description
-        self.log_date: date = date.today() if log_date is None else validate_date(log_date)
+        self.log_date: date = (
+            date.today() if log_date is None else validate_date(log_date)
+        )
         if created_at is not None and not isinstance(created_at, datetime):
             raise InvalidDateError("created_at doit être un objet datetime.")
-        self.created_at: datetime = created_at if created_at is not None else datetime.now()
+        self.created_at: datetime = (
+            created_at if created_at is not None else datetime.now()
+        )
         if not isinstance(signifier, Signifier):
             raise ValueError(f"Signifiant invalide : {signifier!r}.")
         self.signifier: Signifier = signifier
@@ -250,14 +254,14 @@ def validate_time(value: Any) -> time:
         return target_cls.from_dict(data)
 
 def _parse_common_fields(data: dict[str, Any]) -> dict[str, Any]:
-    """Extrait et valide les champs communs d'une entrée depuis un dictionnaire."""
+    """Extrait et valide les champs communs depuis un dictionnaire."""
     try:
         name = data["name"]
         log_date = date.fromisoformat(data["log_date"])
         created_at = datetime.fromisoformat(data["created_at"])
         signifier = Signifier(data.get("signifier", ""))
     except (KeyError, TypeError, ValueError) as exc:
-        raise PersistenceError(f"Données d'entrée corrompues : {exc}") from exc
+        raise PersistenceError(f"Données corrompues : {exc}") from exc
 
     return {
         "name": name,
@@ -287,6 +291,7 @@ class Note(Entry):
     def from_dict(cls, data: dict[str, Any]) -> Note:
         """Reconstruit une instance `Note` depuis un dictionnaire."""
         return cls(**_parse_common_fields(data))
+
 
 class Event(Entry):
     """Représente un événement daté dans le Bullet Journal."""
@@ -331,7 +336,8 @@ class Event(Entry):
         ):
             raise InvalidDateError("L'heure de fin précède l'heure de début.")
         self.location: str = location
-      @property
+
+    @property
     def entry_type(self) -> EntryType:
         """Retourne le type `EntryType.EVENT`."""
         return EntryType.EVENT
@@ -348,10 +354,14 @@ class Event(Entry):
             {
                 "event_date": self.event_date.isoformat(),
                 "start_time": (
-                    self.start_time.isoformat() if self.start_time is not None else None
+                    self.start_time.isoformat()
+                    if self.start_time is not None
+                    else None
                 ),
                 "end_time": (
-                    self.end_time.isoformat() if self.end_time is not None else None
+                    self.end_time.isoformat()
+                    if self.end_time is not None
+                    else None
                 ),
                 "location": self.location,
             }
@@ -365,14 +375,24 @@ class Event(Entry):
         try:
             raw_event_date = data.get("event_date")
             event_date = (
-                date.fromisoformat(raw_event_date) if raw_event_date is not None else None
+                date.fromisoformat(raw_event_date)
+                if raw_event_date is not None
+                else None
             )
             raw_start = data.get("start_time")
-            start_time = time.fromisoformat(raw_start) if raw_start is not None else None
+            start_time = (
+                time.fromisoformat(raw_start)
+                if raw_start is not None
+                else None
+            )
             raw_end = data.get("end_time")
-            end_time = time.fromisoformat(raw_end) if raw_end is not None else None
+            end_time = (
+                time.fromisoformat(raw_end) if raw_end is not None else None
+            )
         except (TypeError, ValueError) as exc:
-            raise PersistenceError(f"Données d'événement invalides : {exc}") from exc
+            raise PersistenceError(
+                f"Données d'événement invalides : {exc}"
+            ) from exc
 
         return cls(
             **common,
@@ -435,17 +455,19 @@ class Task(Entry):
 
     @property
     def is_overdue(self) -> bool:
-        """Indique si la tâche est encore à faire alors que son échéance est passée."""
+        """Indique si la tâche est à faire avec une échéance dépassée."""
         return (
             self.due_date is not None
             and self.status == TaskStatus.TODO
             and self.due_date < date.today()
         )
-      def _transition_to(self, target_status: TaskStatus) -> None:
+
+    def _transition_to(self, target_status: TaskStatus) -> None:
         """Applique une transition d'état si elle est autorisée."""
         if target_status not in ALLOWED_TRANSITIONS[self.status]:
             raise InvalidStateTransitionError(
-                f"Transition interdite : {self.status.value} -> {target_status.value}."
+                f"Transition interdite : "
+                f"{self.status.value} -> {target_status.value}."
             )
         self.status = target_status
 
@@ -458,7 +480,9 @@ class Task(Entry):
         """Marque la tâche comme abandonnée."""
         self._transition_to(TaskStatus.ABANDONED)
 
-    def _clone_to_date(self, target_date: date, transition: TaskStatus) -> Task:
+    def _clone_to_date(
+        self, target_date: date, transition: TaskStatus
+    ) -> Task:
         """Transitionne la tâche et crée sa copie sur la date cible."""
         valid_target = validate_date(target_date)
         self._transition_to(transition)
@@ -474,20 +498,23 @@ class Task(Entry):
         )
 
     def migrate(self, target_date: date) -> Task:
-        """Migre la tâche vers une nouvelle date et retourne la nouvelle tâche."""
+        """Migre la tâche vers une nouvelle date et retourne la copie."""
         return self._clone_to_date(target_date, TaskStatus.MIGRATED)
 
     def schedule(self, target_date: date) -> Task:
-        """Planifie la tâche dans le Future Log et retourne la nouvelle tâche."""
+        """Planifie la tâche dans le Future Log et retourne la copie."""
         return self._clone_to_date(target_date, TaskStatus.SCHEDULED)
-      def to_dict(self) -> dict[str, Any]:
+
+    def to_dict(self) -> dict[str, Any]:
         """Sérialise la tâche en dictionnaire."""
         data = super().to_dict()
         data.update(
             {
                 "status": self.status.value,
                 "due_date": (
-                    self.due_date.isoformat() if self.due_date is not None else None
+                    self.due_date.isoformat()
+                    if self.due_date is not None
+                    else None
                 ),
                 "migrated_to": (
                     self.migrated_to.isoformat()
@@ -510,10 +537,14 @@ class Task(Entry):
         try:
             status = TaskStatus(data.get("status", TaskStatus.TODO.value))
             raw_due = data.get("due_date")
-            due_date = date.fromisoformat(raw_due) if raw_due is not None else None
+            due_date = (
+                date.fromisoformat(raw_due) if raw_due is not None else None
+            )
             raw_migrated = data.get("migrated_to")
             migrated_to = (
-                date.fromisoformat(raw_migrated) if raw_migrated is not None else None
+                date.fromisoformat(raw_migrated)
+                if raw_migrated is not None
+                else None
             )
             raw_completed = data.get("completed_at")
             completed_at = (
@@ -522,7 +553,9 @@ class Task(Entry):
                 else None
             )
         except (TypeError, ValueError) as exc:
-            raise PersistenceError(f"Données de tâche invalides : {exc}") from exc
+            raise PersistenceError(
+                f"Données de tâche invalides : {exc}"
+            ) from exc
 
         return cls(
             **common,
