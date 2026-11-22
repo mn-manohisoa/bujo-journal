@@ -26,4 +26,4 @@ class CollectionError(BujoError):
 
 
 class PersistenceError(BujoError):
-    """Levée lors d'une erreur de lecture, d'écriture ou de format des données."""
+    """Levée lors d'une erreur d'accès ou de format des données."""
