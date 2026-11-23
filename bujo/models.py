@@ -190,7 +190,7 @@ class Entry(ABC):
 
     @name.setter
     def name(self, value: str) -> None:
-        """Modifie le nom de l'entrée après validation.
+        """Change le nom de l'entrée après validation.
 
         Args:
             value: Nouveau nom de l'entrée.
