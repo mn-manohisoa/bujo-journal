@@ -131,7 +131,9 @@ def validate_time(value: Any) -> time:
     if not isinstance(value, time):
         raise InvalidDateError(f"Heure invalide : {value!r}.")
     return value
-  class Entry(ABC):
+
+
+class Entry(ABC):
     """Classe abstraite représentant une entrée générique du Bullet Journal."""
 
     def __init__(
