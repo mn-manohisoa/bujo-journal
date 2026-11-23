@@ -162,7 +162,7 @@ class Entry(ABC):
             InvalidDateError: Si `log_date` ou `created_at` est invalide.
             PersistenceError: Si `entry_id` fourni est invalide.
         """
-       self._name: str = validate_name(name)
+        self._name: str = validate_name(name)
         self.description: str = description
         self.log_date: date = (
             date.today() if log_date is None else validate_date(log_date)
@@ -206,7 +206,8 @@ class Entry(ABC):
     @abstractmethod
     def symbol(self) -> str:
         """Retourne le symbole associé à l'entrée."""
-      def __eq__(self, other: object) -> bool:
+
+    def __eq__(self, other: object) -> bool:
         """Compare deux entrées selon leur identifiant unique."""
         if not isinstance(other, Entry):
             return NotImplemented
@@ -254,6 +255,7 @@ class Entry(ABC):
         if target_cls is None:
             raise PersistenceError(f"Type d'entrée inconnu : {raw_type!r}.")
         return target_cls.from_dict(data)
+
 
 def _parse_common_fields(data: dict[str, Any]) -> dict[str, Any]:
     """Extrait et valide les champs communs depuis un dictionnaire."""
