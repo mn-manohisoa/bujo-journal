@@ -1,0 +1,19 @@
+# Configuration de flake8 (contrôle PEP 8).
+# Exécuté automatiquement par le pipeline CI GitHub Actions à chaque push.
+
+[flake8]
+# Longueur maximale autorisée par ligne (fixée à 99 caractères dans CONTRAT.md)
+max-line-length = 99
+
+# Règles PEP 8 ignorées pour éviter les faux positifs :
+# - E203 : espace avant ':' (incompatibilité fréquente avec le découpage de listes/slices)
+# - W503 : saut de ligne avant un opérateur binaire (désormais recommandé par PEP 8)
+extend-ignore = E203, W503
+
+# Dossiers et fichiers exclus de l'analyse statique (caches, builds, environnements virtuels)
+exclude = .git,__pycache__,build,dist,docs/build,.venv,venv,env,.pytest_cache,.eggs,*.egg-info
+
+# Exceptions ciblées par fichier :
+# - F401 : autorise les imports non utilisés localement dans __init__.py (ré-exportation publique)
+per-file-ignores =
+    bujo/__init__.py: F401

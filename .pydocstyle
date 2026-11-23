@@ -1,0 +1,19 @@
+# Configuration de pydocstyle pour le projet Bullet Journal.
+# Vérifie la présence et le format des docstrings selon la convention Google
+# sur tous les modules, classes, fonctions et méthodes du dépôt.
+
+[pydocstyle]
+# Utilisation du standard Google (Args:, Returns:, Raises:)
+convention = google
+
+# Règles ignorées pour éviter les blocages inutiles en CI :
+# - D105 : méthodes magiques (__eq__, __hash__, __str__, __repr__)
+# - D107 : __init__ (les attributs/paramètres sont documentés au niveau de la classe)
+# - D415 : ponctuation finale obligatoire (., ! ou ?) sur la première ligne
+add_ignore = D105,D107,D415
+
+# Analyse tous les fichiers Python, y compris les fichiers de tests (test_*.py)
+match = .*\.py
+
+# Ignore les dossiers cachés, de build, de documentation et d'environnements virtuels
+match_dir = ^(?!\.|build|dist|docs|venv|env).*
