@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 """Sauvegarde et rechargement du journal en JSON, et export en Markdown.
 
 Sécurité : le format est du JSON pur (jamais ``pickle``, qui peut exécuter
@@ -57,13 +56,3 @@ def save_journal_to_json(journal: Journal, filepath: PathLike) -> None:
     logger.info("Journal sauvegardé dans %s (%d entrée(s))", path, len(journal.entries))
 
 
-||||||| parent of 4edb1c4 (docs: ajout des docstrings de module sur les fichiers Python)
-=======
-"""Sauvegarde et rechargement du journal en JSON, et export en Markdown.
-
-Sécurité : le format est du JSON pur (jamais ``pickle``, qui peut exécuter
-du code au chargement). Les données lues sont validées, la taille du fichier
-est limitée, et l'écriture est atomique : un fichier temporaire est écrit
-puis renommé, pour ne jamais laisser un journal à moitié écrit.
-"""
->>>>>>> 4edb1c4 (docs: ajout des docstrings de module sur les fichiers Python)
