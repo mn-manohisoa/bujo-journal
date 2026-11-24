@@ -24,3 +24,5 @@ jobs:
       - name: Docstrings (pydocstyle)
         run: pydocstyle bujo tests examples
     
+  docs:
+    
