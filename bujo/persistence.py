@@ -159,6 +159,7 @@ def export_monthly_log_to_markdown(monthly_log: MonthlyLog, filepath: PathLike) 
     lines.append(f"**Tâches en attente : {pending}**")
     return _write_markdown("\n".join(lines) + "\n", filepath)
 
+
 def load_journal_from_json(filepath: PathLike, clock: Callable[[], date] = date.today) -> Journal:
     """Charge un journal depuis un fichier JSON.
 
