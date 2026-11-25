@@ -1,4 +1,8 @@
-"""Exceptions personnalisées de la bibliothèque Bullet Journal."""
+"""Exceptions personnalisées de la bibliothèque bujo.
+
+Toutes les erreurs « métier » héritent de :class:`BujoError`, ce qui permet
+à une application de les intercepter d'un seul coup avec ``except BujoError``.
+"""
 
 
 class BujoError(Exception):

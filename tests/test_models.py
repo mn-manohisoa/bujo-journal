@@ -1,3 +1,4 @@
+
 """Tests unitaires des modèles et exceptions du Bullet Journal."""
 
 from __future__ import annotations

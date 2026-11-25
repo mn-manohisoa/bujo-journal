@@ -1,0 +1,34 @@
+# Byte-compiled / fichiers optimisés Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Packaging et distribution (PyPI)
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Environnements virtuels
+.venv/
+venv/
+env/
+ENV/
+
+# Tests et couverture de code
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Documentation générée par Sphinx (on garde les sources docs/, pas le build)
+docs/build/
+docs/_build/
+
+# Éditeurs et systèmes d'exploitation
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# NB : le dossier logs/ est volontairement versionné (livrable demandé).
