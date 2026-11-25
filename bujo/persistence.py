@@ -12,13 +12,12 @@ import json
 import os
 import tempfile
 import logging
-from collections.abc import Callable
 from datetime import date
 from pathlib import Path
-from typing import Any 
+from typing import Any
 
 from bujo.exceptions import PersistenceError
-from bujo.journal import Journal, DailyLog, MonthlyLog, YearlyLog
+from bujo.journal import Journal, DailyLog, MonthlyLog
 from bujo.models import MONTHS, WEEKDAYS, Entry, Event, Signifier, Task, TaskStatus
 
 
@@ -28,13 +27,14 @@ PathLike = str | os.Pathlike
 # Taille maximale acceptée pour un fichier de sauvegarde (10 Mo)
 MAX_FILE_SIZE = 10 * 1024 * 1024    # 1 ko = 1024 octets, 1 Mo = 1024 ko
 
+
 def save_journal_to_json(journal: Journal, filepath: PathLike) -> None:
     """Sauvegarde le journal dans un fichier JSON (UTF-8, indenté).
 
     Args:
         journal: Le journal à sauvegarder.
         filepath: Le chemin du fichier de sauvegarde.
-    
+
     Raises:
         PersistenceError: si le fichier ne peut pas être créé ou écrit.
     """
@@ -59,11 +59,11 @@ def save_journal_to_json(journal: Journal, filepath: PathLike) -> None:
 
 
 def _markdown_line(entry: Entry) -> str:
-    """ Retourne l'entrée sous forme d'élément de liste Markdown.
-    
+    """Retourne l'entrée sous forme d'élément de liste Markdown.
+
     Args:
         entry: L'entrée du journal à convertir.
-        
+
     Returns:
         Une chaîne de caractères représentant l'entrée en Markdown.
     """
@@ -85,9 +85,10 @@ def _markdown_line(entry: Entry) -> str:
         line += f"  \n  _{entry.description}_"
     return line
 
+
 def _write_markdown(text: str, filepath: PathLike) -> str:
-    """Écrit le texte dans un fichier Markdown. 
-    
+    """Écrit le texte dans un fichier Markdown.
+
     Args:
         text: Le texte à écrire.
         filepath: Le chemin du fichier Markdown.
@@ -109,16 +110,17 @@ def _write_markdown(text: str, filepath: PathLike) -> str:
     logger.info("Journal exporté en Markdown dans %s", path)
     return text
 
+
 def export_daily_log_to_markdown(daily_log: DailyLog, filepath: PathLike) -> str:
-    """ Exporte un log quotidien en Markdown, écrit le fichier et retourne letexte.
-    
+    """Exporte un log quotidien en Markdown, écrit le fichier et retourne le texte.
+
     Args:
         daily_log: Le log quotidien à exporter.
         filepath: Le chemin du fichier Markdown.
 
     Raises:
         PersistenceError: si le fichier ne peut pas être créé ou écrit.
-    
+
     Returns:
         Le texte du log quotidien exporté en Markdown.
     """
@@ -130,9 +132,10 @@ def export_daily_log_to_markdown(daily_log: DailyLog, filepath: PathLike) -> str
         lines.append("_Aucune entrée._")
     return _write_markdown("\n".join(lines) + "\n", filepath)
 
+
 def export_monthly_log_to_markdown(monthly_log: MonthlyLog, filepath: PathLike) -> str:
-    """ Exporte un log mensuel en Markdown, écrit le fichier et retourne le texte.
-    
+    """Exporte un log mensuel en Markdown, écrit le fichier et retourne le texte.
+
     Args:
         monthly_log: Le log mensuel à exporter.
         filepath: Le chemin du fichier Markdown.
