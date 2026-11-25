@@ -19,16 +19,16 @@ DEBUG_LOG_NAME = "debug.log"
 #: Nom du fichier qui reçoit les messages d'erreur (niveau ERROR et CRITICAL)
 ERROR_LOG_NAME = "error.log"
 
-#: Format commun des deux fichiers. 
+#: Format commun des deux fichiers.
 LOG_FORMAT = "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s"
 
-#: Attribut posé sur nos gestionnaires pour les retrouver et les remplacer. 
+#: Attribut posé sur nos gestionnaires pour les retrouver et les remplacer.
 _MARKER = "_bujo_handler"
 
 
 def setup_logger(name: str = "bujo", log_dir: str | Path = "logs") -> logging.Logger:
-    """ Configure et retourne le logger de la bibliothèque.
-    
+    """Configure et retourne le logger de la bibliothèque.
+
     Deux fichiers sont écrits dans ``log_dir`` : ``debug.log`` (tous les
     messages) et ``error.log`` (ERROR et CRITICAL uniquement). La fonction
     peut être appelée plusieurs fois sans dupliquer les lignes : les
@@ -40,11 +40,10 @@ def setup_logger(name: str = "bujo", log_dir: str | Path = "logs") -> logging.Lo
 
     Returns:
         Le logger configuré.
-    
+
     Raises:
         PersistenceError: si le dossier ou les fichiers de log sont inaccessibles.
     """
-
     directory = Path(log_dir)
     try:
         directory.mkdir(parents=True, exist_ok=True)
