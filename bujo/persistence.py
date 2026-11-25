@@ -8,7 +8,6 @@ puis renommé, pour ne jamais laisser un journal à moitié écrit.
 
 from __future__ import annotations
 
-from asyncio import Event
 import json
 import os
 import tempfile
@@ -18,6 +17,9 @@ from datetime import date
 from pathlib import Path
 from typing import Any 
 
+from bujo.exceptions import PersistenceError
+from bujo.journal import Journal, DailyLog, MonthlyLog, YearlyLog
+from bujo.models import MONTHS, WEEKDAYS, Entry, Event, Signifier, Task, TaskStatus
 
 
 logger = logging.getLogger(__name__)
@@ -55,4 +57,55 @@ def save_journal_to_json(journal: Journal, filepath: PathLike) -> None:
         raise PersistenceError(f"Impossible d'écrire {path} : {exc}") from exc
     logger.info("Journal sauvegardé dans %s (%d entrée(s))", path, len(journal.entries))
 
+
+def _markdown_line(entry: Entry) -> str:
+    """ Retourne l'entrée sous forme d'élément de liste Markdown.
+    
+    Args:
+        entry: L'entrée du journal à convertir.
+        
+    Returns:
+        Une chaîne de caractères représentant l'entrée en Markdown.
+    """
+    parts: list[str] = []
+    if entry.signifier is not Signifier.NONE:
+        sign = entry.signifier.value
+        parts.append("\\" + sign if sign == "*" else sign)
+    parts.append(entry.symbol)
+
+    if isinstance(entry, Event) and entry.event_time is not None:
+        parts.append(entry.event_time.strftime("%H:%M"))
+    if isinstance(entry, Task) and entry.status is TaskStatus.ABANDONED:
+        parts.append(f"~~{entry.name}~~")
+    else:
+        parts.append(entry.name)
+
+    line = "- " + " ".join(parts)
+    if entry.description:
+        line += f"  \n  _{entry.description}_"
+    return line
+
+def _write_markdown(text: str, filepath: PathLike) -> str:
+    """Écrit le texte dans un fichier Markdown. 
+    
+    Args:
+        text: Le texte à écrire.
+        filepath: Le chemin du fichier Markdown.
+
+    Raises:
+        PersistenceError: si le fichier ne peut pas être créé ou écrit.
+
+    Returns:
+        Le chemin du fichier Markdown créé.
+    """
+    path = Path(filepath)
+
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        logger.error("Éxport Markdown impossible dans %s : %s", path, exc)
+        raise PersistenceError(f"Impossible d'écrire {path} : {exc}") from exc
+    logger.info("Journal exporté en Markdown dans %s", path)
+    return text
 

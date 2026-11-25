@@ -1,1 +1,1 @@
-"""Tests de ``bujo.models`` et ``bujo.exceptions``."""
+"""Tests de ``bujo.persistence`` : sauvegarde JSON, chargement et export Markdown."""
