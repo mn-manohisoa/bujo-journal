@@ -157,3 +157,40 @@ def export_monthly_log_to_markdown(monthly_log: MonthlyLog, filepath: PathLike) 
     pending = len(monthly_log.get_pending_tasks())
     lines.append(f"**Tâches en attente : {pending}**")
     return _write_markdown("\n".join(lines) + "\n", filepath)
+
+def load_journal_from_json(filepath: PathLike, clock: Callable[[], date] = date.today) -> Journal:
+    """Charge un journal depuis un fichier JSON.
+
+    Args:
+        filepath: Le chemin du fichier JSON.
+        clock: Une fonction qui retourne la date actuelle (par défaut : ``date.today``).
+
+    Raises:
+        PersistenceError: si le fichier est absent, trop gros, illisible, ou
+            si son contenu n'est pas un journal valide.
+
+    Returns:
+        Le journal chargé depuis le fichier JSON.
+    """
+    path = Path(filepath)
+    try:
+        if path.stat().st_size > MAX_FILE_SIZE:
+            raise PersistenceError(f"Fichier trop volumineux (plus de {MAX_FILE_SIZE} octets).")
+        text = path.read_text(encoding="utf-8")
+    except PersistenceError as exc:
+        logger.error("Chargement refusé pour %s : %s", path, exc)
+        raise
+    except (OSError, UnicodeDecodeError) as exc:
+        logger.error("Lecture impossible de %s : %s", path, exc)
+        raise PersistenceError(f"Impossible de lire {path} : {exc}") from exc
+    try:
+        data = json.loads(text)
+        journal = Journal.from_dict(data, clock)
+    except json.JSONDecodeError as exc:
+        logger.critical("Journal corrompu (%s) : JSON invalide : %s", path, exc)
+        raise PersistenceError(f"Le fichier {path} n'est pas un JSON valide : {exc}") from exc
+    except PersistenceError as exc:
+        logger.critical("Journal corrompu (%s) : %s", path, exc)
+        raise
+    logger.info("Journal chargé depuis %s (%d entrée(s))", path, len(journal.entries))
+    return journal
