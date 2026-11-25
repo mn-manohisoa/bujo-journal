@@ -38,8 +38,8 @@ class InvalidDateError(BujoError):
 
     Couvre les cas suivants : une valeur qui n'est pas un ``date`` strict
     (un ``datetime`` est refusé), une heure qui n'est pas un ``time``, un
-    horodatage qui n'est pas un ``datetime``, ou une heure de fin
-    antérieure à l'heure de début d'un événement.
+    horodatage qui n'est pas un ``datetime``, ou une date cible de
+    migration qui ne respecte pas les règles du contrat.
     """
 
 
@@ -55,8 +55,10 @@ class InvalidStateTransitionError(BujoError):
     """Levée lors d'un changement d'état interdit sur une entrée.
 
     Une tâche ne peut évoluer que depuis l'état ``TODO`` : toute action
-    (``complete``, ``abandon``, ``migrate``, ``schedule``) sur une tâche
-    déjà terminée, abandonnée, migrée ou planifiée lève cette erreur.
+    (``complete``, ``abandon``, ``mark_migrated``, ``mark_scheduled``) sur
+    une tâche déjà terminée, abandonnée, migrée ou planifiée lève cette
+    erreur. Ces mêmes actions appliquées à un événement ou à une note la
+    lèvent aussi.
     """
 
 
@@ -72,6 +74,7 @@ class PersistenceError(BujoError):
     """Levée lors d'une erreur d'accès ou de format des données.
 
     Couvre les échecs de lecture ou d'écriture du fichier JSON, les
-    dictionnaires corrompus ou incomplets passés à ``from_dict``, les
-    types d'entrée inconnus et les ``entry_id`` invalides.
+    dictionnaires corrompus, incomplets ou aux valeurs invalides passés à
+    ``from_dict`` (nom vide compris), les types d'entrée inconnus et les
+    identifiants invalides.
     """
