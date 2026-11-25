@@ -30,7 +30,13 @@ logger = logging.getLogger(__name__)
 
 
 class EntryType(Enum):
-    """Types d'entrées supportés dans le Bullet Journal."""
+    """Types d'entrées supportés dans le Bullet Journal.
+
+    Attributes:
+        TASK: Tâche actionnable.
+        EVENT: Événement daté.
+        NOTE: Note factuelle ou observation.
+    """
 
     TASK = "task"
     EVENT = "event"
@@ -38,7 +44,18 @@ class EntryType(Enum):
 
 
 class TaskStatus(Enum):
-    """États possibles du cycle de vie d'une tâche."""
+    """États possibles du cycle de vie d'une tâche.
+
+    Seul `TODO` peut évoluer ; les autres états sont terminaux (voir
+    `ALLOWED_TRANSITIONS`).
+
+    Attributes:
+        TODO: Tâche à faire (état initial).
+        DONE: Tâche terminée.
+        MIGRATED: Tâche reportée vers un autre log.
+        SCHEDULED: Tâche planifiée dans le Future Log.
+        ABANDONED: Tâche abandonnée, devenue inutile.
+    """
 
     TODO = "todo"
     DONE = "done"
@@ -48,7 +65,13 @@ class TaskStatus(Enum):
 
 
 class Signifier(Enum):
-    """Signifiants du rapid logging."""
+    """Signifiants du rapid logging.
+
+    Attributes:
+        NONE: Aucun signifiant.
+        PRIORITY: Entrée prioritaire (`*`).
+        IDEA: Idée ou inspiration (`!`).
+    """
 
     NONE = ""
     PRIORITY = "*"
@@ -144,7 +167,20 @@ def validate_time(value: Any) -> time:
 
 
 class Entry(ABC):
-    """Classe abstraite représentant une entrée générique du Bullet Journal."""
+    """Classe abstraite représentant une entrée générique du Bullet Journal.
+
+    Les sous-classes doivent définir `entry_type` et `symbol`. Deux
+    entrées sont égales si et seulement si elles ont le même `entry_id`.
+
+    Attributes:
+        name: Titre court de l'entrée, validé non vide.
+        description: Détails complémentaires.
+        log_date: Date du log auquel l'entrée appartient.
+        created_at: Horodatage de création.
+        signifier: Signifiant rapid logging.
+        collection: Nom de la collection associée, ou `None`.
+        entry_id: Identifiant unique (UUID v4 par défaut).
+    """
 
     def __init__(
         self,
@@ -195,7 +231,11 @@ class Entry(ABC):
 
     @property
     def name(self) -> str:
-        """Retourne le nom de l'entrée."""
+        """Retourne le nom de l'entrée.
+
+        Returns:
+            Le nom validé, sans espaces en début ni en fin.
+        """
         return self._name
 
     @name.setter
@@ -204,31 +244,58 @@ class Entry(ABC):
 
         Args:
             value: Nouveau nom de l'entrée.
+
+        Raises:
+            EmptyNameError: Si le nouveau nom est vide ou non textuel.
         """
         self._name = validate_name(value)
 
     @property
     @abstractmethod
     def entry_type(self) -> EntryType:
-        """Retourne le type de l'entrée."""
+        """Retourne le type de l'entrée.
+
+        Returns:
+            Le membre d'`EntryType` correspondant à la sous-classe.
+        """
 
     @property
     @abstractmethod
     def symbol(self) -> str:
-        """Retourne le symbole associé à l'entrée."""
+        """Retourne le symbole associé à l'entrée.
+
+        Returns:
+            Le symbole rapid logging de l'entrée.
+        """
 
     def __eq__(self, other: object) -> bool:
-        """Compare deux entrées selon leur identifiant unique."""
+        """Compare deux entrées selon leur identifiant unique.
+
+        Args:
+            other: Objet à comparer avec l'entrée courante.
+
+        Returns:
+            `True` si les deux entrées partagent le même `entry_id`,
+            `NotImplemented` si `other` n'est pas une `Entry`.
+        """
         if not isinstance(other, Entry):
             return NotImplemented
         return self.entry_id == other.entry_id
 
     def __hash__(self) -> int:
-        """Retourne le hash basé sur l'identifiant unique."""
+        """Retourne le hash basé sur l'identifiant unique.
+
+        Returns:
+            Le hash de `entry_id`.
+        """
         return hash(self.entry_id)
 
     def to_dict(self) -> dict[str, Any]:
-        """Sérialise les attributs communs de l'entrée en dictionnaire."""
+        """Sérialise les attributs communs de l'entrée en dictionnaire.
+
+        Returns:
+            Un dictionnaire JSON-compatible (dates au format ISO 8601).
+        """
         return {
             "entry_id": self.entry_id,
             "entry_type": self.entry_type.value,
@@ -268,7 +335,17 @@ class Entry(ABC):
 
 
 def _parse_common_fields(data: dict[str, Any]) -> dict[str, Any]:
-    """Extrait et valide les champs communs depuis un dictionnaire."""
+    """Extrait et valide les champs communs depuis un dictionnaire.
+
+    Args:
+        data: Dictionnaire issu de la désérialisation JSON.
+
+    Returns:
+        Les arguments nommés communs à passer au constructeur d'`Entry`.
+
+    Raises:
+        PersistenceError: Si un champ obligatoire manque ou est corrompu.
+    """
     try:
         name = data["name"]
         log_date = date.fromisoformat(data["log_date"])
@@ -289,26 +366,58 @@ def _parse_common_fields(data: dict[str, Any]) -> dict[str, Any]:
 
 
 class Note(Entry):
-    """Représente une note factuelle ou une observation dans le journal."""
+    """Représente une note factuelle ou une observation dans le journal.
+
+    Une note n'ajoute aucun attribut à ceux hérités d'`Entry` ; elle se
+    distingue par son type `EntryType.NOTE` et son symbole `–`.
+    """
 
     @property
     def entry_type(self) -> EntryType:
-        """Retourne le type `EntryType.NOTE`."""
+        """Retourne le type `EntryType.NOTE`.
+
+        Returns:
+            `EntryType.NOTE`.
+        """
         return EntryType.NOTE
 
     @property
     def symbol(self) -> str:
-        """Retourne le symbole rapid logging d'une note."""
+        """Retourne le symbole rapid logging d'une note.
+
+        Returns:
+            Le tiret `NOTE_SYMBOL`.
+        """
         return NOTE_SYMBOL
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Note:
-        """Reconstruit une instance `Note` depuis un dictionnaire."""
+        """Reconstruit une instance `Note` depuis un dictionnaire.
+
+        Args:
+            data: Dictionnaire issu de la désérialisation JSON.
+
+        Returns:
+            La note reconstruite.
+
+        Raises:
+            PersistenceError: Si les données sont corrompues.
+            EmptyNameError: Si le nom stocké est vide.
+        """
         return cls(**_parse_common_fields(data))
 
 
 class Event(Entry):
-    """Représente un événement daté dans le Bullet Journal."""
+    """Représente un événement daté dans le Bullet Journal.
+
+    En plus des attributs hérités d'`Entry` :
+
+    Attributes:
+        event_date: Date de l'événement (`log_date` par défaut).
+        start_time: Heure de début, ou `None`.
+        end_time: Heure de fin, ou `None` ; jamais avant `start_time`.
+        location: Lieu de l'événement.
+    """
 
     def __init__(
         self,
@@ -324,7 +433,27 @@ class Event(Entry):
         end_time: time | None = None,
         location: str = "",
     ) -> None:
-        """Initialise un événement avec sa date, ses horaires et son lieu."""
+        """Initialise un événement avec sa date, ses horaires et son lieu.
+
+        Args:
+            name: Titre court de l'événement.
+            description: Détails complémentaires.
+            log_date: Date du log (aujourd'hui par défaut).
+            signifier: Signifiant éventuel.
+            collection: Nom de la collection associée.
+            entry_id: Identifiant unique (généré si absent).
+            created_at: Horodatage de création.
+            event_date: Date de l'événement (`log_date` par défaut).
+            start_time: Heure de début éventuelle.
+            end_time: Heure de fin éventuelle.
+            location: Lieu de l'événement.
+
+        Raises:
+            EmptyNameError: Si le nom est vide.
+            InvalidDateError: Si une date ou une heure est invalide, ou si
+                `end_time` précède `start_time`.
+            PersistenceError: Si `entry_id` fourni est invalide.
+        """
         super().__init__(
             name=name,
             description=description,
@@ -353,16 +482,29 @@ class Event(Entry):
 
     @property
     def entry_type(self) -> EntryType:
-        """Retourne le type `EntryType.EVENT`."""
+        """Retourne le type `EntryType.EVENT`.
+
+        Returns:
+            `EntryType.EVENT`.
+        """
         return EntryType.EVENT
 
     @property
     def symbol(self) -> str:
-        """Retourne le symbole rapid logging d'un événement."""
+        """Retourne le symbole rapid logging d'un événement.
+
+        Returns:
+            Le cercle `EVENT_SYMBOL`.
+        """
         return EVENT_SYMBOL
 
     def to_dict(self) -> dict[str, Any]:
-        """Sérialise l'événement en dictionnaire."""
+        """Sérialise l'événement en dictionnaire.
+
+        Returns:
+            Les champs communs complétés de la date, des horaires et du
+            lieu (heures au format ISO 8601 ou `None`).
+        """
         data = super().to_dict()
         data.update(
             {
@@ -384,7 +526,19 @@ class Event(Entry):
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Event:
-        """Reconstruit une instance `Event` depuis un dictionnaire."""
+        """Reconstruit une instance `Event` depuis un dictionnaire.
+
+        Args:
+            data: Dictionnaire issu de la désérialisation JSON.
+
+        Returns:
+            L'événement reconstruit.
+
+        Raises:
+            PersistenceError: Si les données sont corrompues.
+            EmptyNameError: Si le nom stocké est vide.
+            InvalidDateError: Si l'heure de fin précède l'heure de début.
+        """
         common = _parse_common_fields(data)
         try:
             raw_event_date = data.get("event_date")
@@ -418,7 +572,20 @@ class Event(Entry):
 
 
 class Task(Entry):
-    """Représente une tâche actionnable dans le Bullet Journal."""
+    """Représente une tâche actionnable dans le Bullet Journal.
+
+    Le statut évolue via `complete`, `abandon`, `migrate` et `schedule`
+    selon `ALLOWED_TRANSITIONS`. En plus des attributs hérités
+    d'`Entry` :
+
+    Attributes:
+        status: État courant de la tâche.
+        due_date: Échéance éventuelle, ou `None`.
+        migrated_to: Date vers laquelle la tâche a été migrée ou
+            planifiée, ou `None`.
+        completed_at: Horodatage de fin si la tâche est terminée,
+            sinon `None`.
+    """
 
     def __init__(
         self,
@@ -434,7 +601,27 @@ class Task(Entry):
         migrated_to: date | None = None,
         completed_at: datetime | None = None,
     ) -> None:
-        """Initialise une tâche avec son état et ses échéances éventuelles."""
+        """Initialise une tâche avec son état et ses échéances éventuelles.
+
+        Args:
+            name: Titre court de la tâche.
+            description: Détails complémentaires.
+            log_date: Date du log (aujourd'hui par défaut).
+            signifier: Signifiant éventuel.
+            collection: Nom de la collection associée.
+            entry_id: Identifiant unique (généré si absent).
+            created_at: Horodatage de création.
+            status: État initial de la tâche (`TODO` par défaut).
+            due_date: Échéance éventuelle.
+            migrated_to: Date vers laquelle la tâche a été déplacée.
+            completed_at: Horodatage de fin si la tâche est terminée.
+
+        Raises:
+            EmptyNameError: Si le nom est vide.
+            InvalidDateError: Si une date ou un horodatage est invalide.
+            PersistenceError: Si `entry_id` fourni est invalide.
+            ValueError: Si `status` n'est pas un `TaskStatus`.
+        """
         super().__init__(
             name=name,
             description=description,
@@ -459,17 +646,30 @@ class Task(Entry):
 
     @property
     def entry_type(self) -> EntryType:
-        """Retourne le type `EntryType.TASK`."""
+        """Retourne le type `EntryType.TASK`.
+
+        Returns:
+            `EntryType.TASK`.
+        """
         return EntryType.TASK
 
     @property
     def symbol(self) -> str:
-        """Retourne le symbole associé à l'état courant de la tâche."""
+        """Retourne le symbole associé à l'état courant de la tâche.
+
+        Returns:
+            Le symbole de `TASK_SYMBOLS` correspondant au statut.
+        """
         return TASK_SYMBOLS[self.status]
 
     @property
     def is_overdue(self) -> bool:
-        """Indique si la tâche est à faire avec une échéance dépassée."""
+        """Indique si la tâche est à faire avec une échéance dépassée.
+
+        Returns:
+            `True` si la tâche est `TODO` et que `due_date` est antérieure
+            à aujourd'hui, `False` sinon.
+        """
         return (
             self.due_date is not None
             and self.status == TaskStatus.TODO
@@ -477,7 +677,14 @@ class Task(Entry):
         )
 
     def _transition_to(self, target_status: TaskStatus) -> None:
-        """Applique une transition d'état si elle est autorisée."""
+        """Applique une transition d'état si elle est autorisée.
+
+        Args:
+            target_status: État vers lequel faire évoluer la tâche.
+
+        Raises:
+            InvalidStateTransitionError: Si la transition est interdite.
+        """
         if target_status not in ALLOWED_TRANSITIONS[self.status]:
             raise InvalidStateTransitionError(
                 f"Transition interdite : "
@@ -486,18 +693,39 @@ class Task(Entry):
         self.status = target_status
 
     def complete(self) -> None:
-        """Marque la tâche comme terminée."""
+        """Marque la tâche comme terminée.
+
+        Raises:
+            InvalidStateTransitionError: Si la tâche n'est plus à faire.
+        """
         self._transition_to(TaskStatus.DONE)
         self.completed_at = datetime.now()
 
     def abandon(self) -> None:
-        """Marque la tâche comme abandonnée."""
+        """Marque la tâche comme abandonnée.
+
+        Raises:
+            InvalidStateTransitionError: Si la tâche n'est plus à faire.
+        """
         self._transition_to(TaskStatus.ABANDONED)
 
     def _clone_to_date(
         self, target_date: date, transition: TaskStatus
     ) -> Task:
-        """Transitionne la tâche et crée sa copie sur la date cible."""
+        """Transitionne la tâche et crée sa copie sur la date cible.
+
+        Args:
+            target_date: Date du log où placer la copie.
+            transition: État final de la tâche source (`MIGRATED` ou
+                `SCHEDULED`).
+
+        Returns:
+            Une nouvelle tâche `TODO` datée de `target_date`.
+
+        Raises:
+            InvalidDateError: Si `target_date` n'est pas une `date`.
+            InvalidStateTransitionError: Si la tâche n'est plus à faire.
+        """
         valid_target = validate_date(target_date)
         self._transition_to(transition)
         self.migrated_to = valid_target
@@ -512,15 +740,42 @@ class Task(Entry):
         )
 
     def migrate(self, target_date: date) -> Task:
-        """Migre la tâche vers une nouvelle date et retourne la copie."""
+        """Migre la tâche vers une nouvelle date et retourne la copie.
+
+        Args:
+            target_date: Date du log où migrer la tâche.
+
+        Returns:
+            La copie `TODO` de la tâche, datée de `target_date`.
+
+        Raises:
+            InvalidDateError: Si `target_date` n'est pas une `date`.
+            InvalidStateTransitionError: Si la tâche n'est plus à faire.
+        """
         return self._clone_to_date(target_date, TaskStatus.MIGRATED)
 
     def schedule(self, target_date: date) -> Task:
-        """Planifie la tâche dans le Future Log et retourne la copie."""
+        """Planifie la tâche dans le Future Log et retourne la copie.
+
+        Args:
+            target_date: Date future à laquelle planifier la tâche.
+
+        Returns:
+            La copie `TODO` de la tâche, datée de `target_date`.
+
+        Raises:
+            InvalidDateError: Si `target_date` n'est pas une `date`.
+            InvalidStateTransitionError: Si la tâche n'est plus à faire.
+        """
         return self._clone_to_date(target_date, TaskStatus.SCHEDULED)
 
     def to_dict(self) -> dict[str, Any]:
-        """Sérialise la tâche en dictionnaire."""
+        """Sérialise la tâche en dictionnaire.
+
+        Returns:
+            Les champs communs complétés du statut, de l'échéance, de la
+            date de migration et de l'horodatage de fin.
+        """
         data = super().to_dict()
         data.update(
             {
@@ -546,7 +801,18 @@ class Task(Entry):
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Task:
-        """Reconstruit une instance `Task` depuis un dictionnaire."""
+        """Reconstruit une instance `Task` depuis un dictionnaire.
+
+        Args:
+            data: Dictionnaire issu de la désérialisation JSON.
+
+        Returns:
+            La tâche reconstruite.
+
+        Raises:
+            PersistenceError: Si les données sont corrompues.
+            EmptyNameError: Si le nom stocké est vide.
+        """
         common = _parse_common_fields(data)
         try:
             status = TaskStatus(data.get("status", TaskStatus.TODO.value))
