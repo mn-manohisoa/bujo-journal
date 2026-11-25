@@ -109,3 +109,48 @@ def _write_markdown(text: str, filepath: PathLike) -> str:
     logger.info("Journal exporté en Markdown dans %s", path)
     return text
 
+def export_daily_log_to_markdown(daily_log: DailyLog, filepath: PathLike) -> str:
+    """ Exporte un log quotidien en Markdown, écrit le fichier et retourne letexte.
+    
+    Args:
+        daily_log: Le log quotidien à exporter.
+        filepath: Le chemin du fichier Markdown.
+
+    Raises:
+        PersistenceError: si le fichier ne peut pas être créé ou écrit.
+    
+    Returns:
+        Le texte du log quotidien exporté en Markdown.
+    """
+    day = daily_log.log_date
+    lines = [f"# Daily Log : {WEEKDAYS[day.weekday()]} {day.isoformat()}", ""]
+    if daily_log.entries:
+        lines.extend(_markdown_line(entry) for entry in daily_log.entries)
+    else:
+        lines.append("_Aucune entrée._")
+    return _write_markdown("\n".join(lines) + "\n", filepath)
+
+def export_monthly_log_to_markdown(monthly_log: MonthlyLog, filepath: PathLike) -> str:
+    """ Exporte un log mensuel en Markdown, écrit le fichier et retourne le texte.
+    
+    Args:
+        monthly_log: Le log mensuel à exporter.
+        filepath: Le chemin du fichier Markdown.
+
+    Raises:
+        PersistenceError: si le fichier ne peut pas être créé ou écrit.
+
+    Returns:
+        Le texte du log mensuel exporté en Markdown.
+    """
+    lines: list[str] = [f"# Monthly Log : {MONTHS[monthly_log.month - 1]} {monthly_log.year}", ""]
+    daily_logs: dict[date, Any] = monthly_log.get_daily_logs()
+    if not daily_logs:
+        lines.append("_Aucune entrée._")
+    for day, daily in daily_logs.items():
+        lines.extend([f"## {WEEKDAYS[day.weekday()]} {day.isoformat()}", ""])
+        lines.extend(_markdown_line(entry) for entry in daily.entries)
+        lines.append("")
+    pending = len(monthly_log.get_pending_tasks())
+    lines.append(f"**Tâches en attente : {pending}**")
+    return _write_markdown("\n".join(lines) + "\n", filepath)
