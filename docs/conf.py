@@ -43,7 +43,9 @@ default_role = "literal"
 
 autoclass_content = "both"
 autodoc_member_order = "bysource"
-autodoc_typehints = "description"
+# Types affichés dans la signature : les listes Args des docstrings restent
+# les seules listes de paramètres (pas de doublon classe / __init__).
+autodoc_typehints = "signature"
 autodoc_default_options = {
     "members": True,
     "show-inheritance": True,
