@@ -8,28 +8,41 @@ Organisation : un bloc par sujet (ajout, lecture, migration, etc.).
 Chaque test vérifie une seule idée, et son nom la décrit.
 """
 
-from datetime import date
+from datetime import date, time
 
 import pytest
 
 from bujo.exceptions import (
+    CollectionError,
     EmptyNameError,
+    EntryNotFoundError,
+    InvalidDateError,
 )
 from bujo.journal import (
     Collection,
     DailyLog,
     FutureLog,
     Index,
+    Journal,
     MonthlyLog,
 )
 from bujo.models import (
     EntryType,
+    Event,
     Note,
+    Signifier,
     Task,
+    TaskStatus,
 )
 
 
 TODAY = date(2026, 12, 1)
+
+
+@pytest.fixture
+def journal():
+    """Fournit un journal vide dont « aujourd'hui » est le 1er décembre 2026."""
+    return Journal(clock=lambda: TODAY)
 
 
 # ======================================================================
@@ -111,3 +124,143 @@ def test_future_log_months_are_sorted():
     assert log.get_months() == [(2027, 1), (2027, 2)]
     assert log.get_entries_for_month(2027, 1) == [jan]
     assert log.get_entries_for_month(2030, 1) == []
+
+
+# ======================================================================
+# Création du journal et ajout d'entrées
+# ======================================================================
+
+
+def test_new_journal_is_empty(journal):
+    """Un journal neuf a un titre par défaut et ne contient rien."""
+    assert journal.title == "Mon Bullet Journal"
+    assert journal.entries == {}
+    assert journal.collections == {}
+    assert journal.index.list_all() == []
+
+
+def test_today_comes_from_the_clock(journal):
+    """La date du jour vient de l'horloge fournie, pas de la vraie date."""
+    assert journal.today == TODAY
+
+
+def test_add_task_without_date_uses_clock(journal):
+    """Sans date, la tâche est rangée au jour de l'horloge."""
+    task = journal.add_task("  Courses ", "Lait", signifier=Signifier.PRIORITY)
+    assert isinstance(task, Task)
+    assert task.name == "Courses"
+    assert task.log_date == TODAY
+    assert task.status == TaskStatus.TODO
+    assert task.signifier == Signifier.PRIORITY
+    assert journal.entries[task.entry_id] is task
+
+
+def test_add_task_with_date(journal):
+    """Une date donnée est respectée."""
+    task = journal.add_task("x", log_date=date(2026, 12, 9))
+    assert task.log_date == date(2026, 12, 9)
+
+
+def test_same_name_gives_different_ids(journal):
+    """Deux entrées de même nom ont des identifiants différents."""
+    first = journal.add_task("doublon")
+    second = journal.add_task("doublon")
+    assert first.entry_id != second.entry_id
+    assert len(journal.entries) == 2
+
+
+def test_add_event_lives_on_its_date(journal):
+    """Un événement est rangé dans le log de sa date."""
+    event = journal.add_event("Dentiste", date(2026, 12, 4), event_time=time(9, 30))
+    assert isinstance(event, Event)
+    assert event.log_date == date(2026, 12, 4)
+    assert event.event_date == date(2026, 12, 4)
+    assert event.event_time == time(9, 30)
+
+
+def test_add_note(journal):
+    """Une note sans date est rangée au jour de l'horloge."""
+    note = journal.add_note("Idée", signifier=Signifier.IDEA)
+    assert isinstance(note, Note)
+    assert note.log_date == TODAY
+
+
+def test_add_with_empty_name_is_refused(journal):
+    """Un nom vide est refusé pour les trois types, et rien n'est ajouté."""
+    with pytest.raises(EmptyNameError):
+        journal.add_task("")
+    with pytest.raises(EmptyNameError):
+        journal.add_note("   ")
+    with pytest.raises(EmptyNameError):
+        journal.add_event("", TODAY)
+    assert journal.entries == {}
+
+
+def test_add_with_invalid_date_is_refused(journal):
+    """Une date invalide est refusée (ici : du texte à la place d'une date)."""
+    with pytest.raises(InvalidDateError):
+        journal.add_task("x", log_date="2026-12-01")
+    with pytest.raises(InvalidDateError):
+        journal.add_event("x", "demain")
+    with pytest.raises(InvalidDateError):
+        journal.add_event("x", TODAY, event_time="9h")
+    assert journal.entries == {}
+
+
+def test_add_in_unknown_collection_is_refused(journal):
+    """On ne peut pas ajouter une entrée dans une collection qui n'existe pas."""
+    with pytest.raises(CollectionError):
+        journal.add_task("x", collection="Fantôme")
+    with pytest.raises(CollectionError):
+        journal.add_note("x", collection="Fantôme")
+    with pytest.raises(CollectionError):
+        journal.add_event("x", TODAY, collection="Fantôme")
+    assert journal.entries == {}
+
+
+# ======================================================================
+# Lecture
+# ======================================================================
+
+
+def test_get_entry(journal):
+    """get_entry retrouve une entrée par son identifiant."""
+    task = journal.add_task("x")
+    assert journal.get_entry(task.entry_id) is task
+
+
+def test_get_entry_unknown_id(journal):
+    """Un identifiant inconnu lève EntryNotFoundError."""
+    with pytest.raises(EntryNotFoundError):
+        journal.get_entry("inconnu")
+
+
+def test_get_pending_tasks_only_todo_sorted_by_date(journal):
+    """Les tâches sont retournées dans l'ordre des dates, sans notes ni événements."""
+    later = journal.add_task("plus tard", log_date=date(2026, 12, 5))
+    first = journal.add_task("d'abord", log_date=date(2026, 12, 2))
+    journal.add_note("une note")
+    journal.add_event("un événement", TODAY)
+    assert journal.get_pending_tasks() == [first, later]
+
+
+def test_get_pending_tasks_for_one_day(journal):
+    """Avec une date, on ne garde que les tâches de ce jour."""
+    today_task = journal.add_task("aujourd'hui")
+    journal.add_task("demain", log_date=date(2026, 12, 2))
+    assert journal.get_pending_tasks(TODAY) == [today_task]
+
+
+def test_get_pending_tasks_invalid_day(journal):
+    """Un jour invalide est refusé."""
+    with pytest.raises(InvalidDateError):
+        journal.get_pending_tasks("hier")
+
+
+def test_find_by_name_ignores_case(journal):
+    """find_by_name ignore les majuscules et les espaces autour du nom."""
+    task = journal.add_task("Courses")
+    note = journal.add_note("courses")
+    journal.add_task("Courses du soir")
+    assert journal.find_by_name("  COURSES ") == [task, note]
+    assert journal.find_by_name("absent") == []
