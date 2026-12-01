@@ -11,19 +11,64 @@ Ce module ne configure pas le logging, il écrit seulement dans
 
 from __future__ import annotations
 
-from datetime import date
+import functools
+import logging
+from collections.abc import Callable
+from datetime import date, time
+from typing import Any
 
+from bujo.exceptions import (
+    BujoError,
+    CollectionError,
+    EntryNotFoundError,
+)
 from bujo.models import (
     Entry,
     EntryType,
+    Event,
+    Note,
+    Signifier,
     Task,
     TaskStatus,
+    validate_date,
     validate_name,
 )
+
+logger = logging.getLogger(__name__)
+
 
 # ----------------------------------------------------------------------
 # Fonctions utilitaires
 # ----------------------------------------------------------------------
+
+
+def _log_errors(function: Callable[..., Any]) -> Callable[..., Any]:
+    """Décorateur : écrit l'erreur dans le log (ERROR) puis la relance.
+
+    On l'applique aux méthodes du `Journal` pour que chaque échec soit
+    tracé, sans répéter un `try/except` dans chaque méthode.
+
+    Args:
+        function: Méthode à surveiller.
+
+    Returns:
+        La méthode, qui se comporte comme avant mais trace ses erreurs.
+    """
+
+    @functools.wraps(function)  # garde le nom et la docstring d'origine
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        try:
+            return function(*args, **kwargs)
+        except BujoError as error:
+            logger.error("Échec de %s : %s", function.__name__, error)
+            raise
+
+    return wrapper
+
+
+def _sort_key(entry: Entry) -> tuple:
+    """Clé de tri : d'abord la date du log, puis la date de création."""
+    return (entry.log_date, entry.created_at)
 
 
 def _is_pending(entry: Entry) -> bool:
@@ -177,3 +222,233 @@ class Index:
     def list_all(self) -> list[tuple[str, str]]:
         """Retourne les références `(libellé, emplacement)`, triées."""
         return sorted(self.references.items())
+
+
+# ----------------------------------------------------------------------
+# Le Journal
+# ----------------------------------------------------------------------
+
+
+class Journal:
+    """Bullet Journal : possède les entrées et les collections."""
+
+    def __init__(
+        self,
+        title: str = "Mon Bullet Journal",
+        clock: Callable[[], date] = date.today,
+    ) -> None:
+        """Crée un journal vide.
+
+        Args:
+            title: Titre du journal.
+            clock: Fonction qui donne la date du jour. Dans les tests, on
+                lui passe une fonction qui retourne toujours la même date.
+        """
+        self.title: str = title
+        self._clock: Callable[[], date] = clock
+        self.entries: dict[str, Entry] = {}  # entry_id -> entrée
+        self.collections: dict[str, Collection] = {}  # nom -> collection
+        self.index: Index = Index()
+
+    @property
+    def today(self) -> date:
+        """Date du jour selon l'horloge du journal."""
+        return self._clock()
+
+    # --- Méthodes internes (préfixe « _ » : réservées à la classe) -----
+
+    def _lookup(self, entry_id: str) -> Entry:
+        """Retourne l'entrée, ou lève `EntryNotFoundError`."""
+        if entry_id not in self.entries:
+            raise EntryNotFoundError(f"Aucune entrée d'identifiant {entry_id!r}.")
+        return self.entries[entry_id]
+
+    def _check_collection(self, collection: str | None) -> None:
+        """Vérifie qu'une collection existe (`None` est toujours accepté)."""
+        if collection is not None and collection not in self.collections:
+            raise CollectionError(f"Collection inconnue : {collection!r}.")
+
+    def _register(self, entry: Entry) -> None:
+        """Range une nouvelle entrée dans le journal et la trace en INFO."""
+        self.entries[entry.entry_id] = entry
+        logger.info(
+            "Ajout %s « %s » (%s) le %s.",
+            entry.entry_type.value, entry.name, entry.entry_id, entry.log_date,
+        )
+
+    # --- Ajout ---------------------------------------------------------
+
+    @_log_errors
+    def add_task(
+        self,
+        name: str,
+        description: str = "",
+        log_date: date | None = None,
+        signifier: Signifier = Signifier.NONE,
+        collection: str | None = None,
+    ) -> Task:
+        """Ajoute une tâche.
+
+        Args:
+            name: Nom de la tâche.
+            description: Détails facultatifs.
+            log_date: Jour du log (aujourd'hui par défaut).
+            signifier: Signifiant éventuel.
+            collection: Nom d'une collection qui existe déjà.
+
+        Returns:
+            La tâche créée, à l'état `TODO`.
+
+        Raises:
+            EmptyNameError: Si le nom est vide.
+            InvalidDateError: Si la date est invalide.
+            CollectionError: Si la collection n'existe pas.
+        """
+        self._check_collection(collection)
+        if log_date is None:
+            log_date = self.today
+        task = Task(
+            name=name,
+            description=description,
+            log_date=log_date,
+            signifier=signifier,
+            collection=collection,
+        )
+        self._register(task)
+        return task
+
+    @_log_errors
+    def add_event(
+        self,
+        name: str,
+        event_date: date,
+        description: str = "",
+        event_time: time | None = None,
+        signifier: Signifier = Signifier.NONE,
+        collection: str | None = None,
+    ) -> Event:
+        """Ajoute un événement, rangé dans le log de sa date.
+
+        Args:
+            name: Nom de l'événement.
+            event_date: Date de l'événement.
+            description: Détails facultatifs.
+            event_time: Heure facultative.
+            signifier: Signifiant éventuel.
+            collection: Nom d'une collection qui existe déjà.
+
+        Returns:
+            L'événement créé.
+
+        Raises:
+            EmptyNameError: Si le nom est vide.
+            InvalidDateError: Si la date ou l'heure est invalide.
+            CollectionError: Si la collection n'existe pas.
+        """
+        self._check_collection(collection)
+        event = Event(
+            name=name,
+            event_date=event_date,
+            description=description,
+            event_time=event_time,
+            signifier=signifier,
+            collection=collection,
+        )
+        self._register(event)
+        return event
+
+    @_log_errors
+    def add_note(
+        self,
+        name: str,
+        description: str = "",
+        log_date: date | None = None,
+        signifier: Signifier = Signifier.NONE,
+        collection: str | None = None,
+    ) -> Note:
+        """Ajoute une note.
+
+        Args:
+            name: Nom de la note.
+            description: Détails facultatifs.
+            log_date: Jour du log (aujourd'hui par défaut).
+            signifier: Signifiant éventuel.
+            collection: Nom d'une collection qui existe déjà.
+
+        Returns:
+            La note créée.
+
+        Raises:
+            EmptyNameError: Si le nom est vide.
+            InvalidDateError: Si la date est invalide.
+            CollectionError: Si la collection n'existe pas.
+        """
+        self._check_collection(collection)
+        if log_date is None:
+            log_date = self.today
+        note = Note(
+            name=name,
+            description=description,
+            log_date=log_date,
+            signifier=signifier,
+            collection=collection,
+        )
+        self._register(note)
+        return note
+
+    # --- Lecture -------------------------------------------------------
+
+    @_log_errors
+    def get_entry(self, entry_id: str) -> Entry:
+        """Retourne une entrée à partir de son identifiant.
+
+        Args:
+            entry_id: Identifiant unique de l'entrée.
+
+        Returns:
+            L'entrée correspondante.
+
+        Raises:
+            EntryNotFoundError: Si l'identifiant est inconnu.
+        """
+        return self._lookup(entry_id)
+
+    @_log_errors
+    def get_pending_tasks(self, log_date: date | None = None) -> list[Task]:
+        """Retourne les tâches encore à faire.
+
+        Args:
+            log_date: Si elle est donnée, ne garde que les tâches de ce jour.
+
+        Returns:
+            Les tâches `TODO`, triées par date puis par création.
+
+        Raises:
+            InvalidDateError: Si `log_date` n'est pas une date.
+        """
+        if log_date is not None:
+            log_date = validate_date(log_date)
+
+        tasks: list[Task] = []
+        for entry in self.entries.values():
+            if not isinstance(entry, Task) or entry.status != TaskStatus.TODO:
+                continue
+            if log_date is not None and entry.log_date != log_date:
+                continue
+            tasks.append(entry)
+        return sorted(tasks, key=_sort_key)
+
+    def find_by_name(self, name: str) -> list[Entry]:
+        """Retourne les entrées portant ce nom (majuscules ignorées).
+
+        C'est seulement une facilité : la référence reste l'identifiant.
+
+        Args:
+            name: Nom recherché.
+
+        Returns:
+            Les entrées qui portent exactement ce nom.
+        """
+        wanted = name.strip().casefold()  # casefold = minuscules « renforcées »
+        found = [e for e in self.entries.values() if e.name.casefold() == wanted]
+        return sorted(found, key=_sort_key)
