@@ -219,6 +219,13 @@ def test_add_in_unknown_collection_is_refused(journal):
     assert journal.entries == {}
 
 
+def test_add_in_existing_collection(journal):
+    """Une entrée peut être créée directement dans une collection existante."""
+    journal.create_collection("Courses")
+    task = journal.add_task("pain", collection="Courses")
+    assert task.collection == "Courses"
+
+
 # ======================================================================
 # Lecture
 # ======================================================================
@@ -351,8 +358,9 @@ def test_delete_original_clears_link_of_copy(journal):
 
 def test_migrate_to_day_creates_linked_copy(journal):
     """Migrer crée une nouvelle tâche liée à l'ancienne."""
+    journal.create_collection("Pro")
     original = journal.add_task(
-        "Rapport", "Section 2", signifier=Signifier.PRIORITY
+        "Rapport", "Section 2", signifier=Signifier.PRIORITY, collection="Pro"
     )
     new = journal.migrate_task_to_day(original.entry_id, date(2026, 12, 3))
 
@@ -363,6 +371,7 @@ def test_migrate_to_day_creates_linked_copy(journal):
     assert new.name == "Rapport"
     assert new.description == "Section 2"
     assert new.signifier == Signifier.PRIORITY
+    assert new.collection == "Pro"
     assert original.migrated_to == new.entry_id
     assert new.migrated_from == original.entry_id
     assert journal.entries[new.entry_id] is new
@@ -595,3 +604,188 @@ def test_get_future_log_empty(journal):
     """Sans entrée future, le FutureLog est vide."""
     journal.add_task("x")
     assert journal.get_future_log().get_months() == []
+
+
+# ======================================================================
+# Collections
+# ======================================================================
+
+
+def test_create_collection_registers_it_in_the_index(journal):
+    """Une collection créée est aussi inscrite dans l'index."""
+    collection = journal.create_collection(" Lectures ", "Livres")
+    assert collection.name == "Lectures"
+    assert collection.description == "Livres"
+    assert journal.collections["Lectures"] is collection
+    assert journal.index.references == {"Lectures": "collection"}
+
+
+def test_create_collection_twice_is_refused(journal):
+    """Créer deux fois la même collection est refusé."""
+    journal.create_collection("Lectures")
+    with pytest.raises(CollectionError):
+        journal.create_collection("Lectures")
+
+
+def test_create_collection_empty_name(journal):
+    """Un nom de collection vide est refusé."""
+    with pytest.raises(EmptyNameError):
+        journal.create_collection(" ")
+
+
+def test_add_list_and_remove_from_collection(journal):
+    """On peut ajouter, lister et retirer des entrées d'une collection."""
+    journal.create_collection("Courses")
+    task = journal.add_task("pain")
+    note = journal.add_note("rayon bio", log_date=date(2026, 12, 2))
+    journal.add_task("hors collection")
+
+    journal.add_to_collection(note.entry_id, "Courses")
+    journal.add_to_collection(task.entry_id, "Courses")
+    assert task.collection == "Courses"
+    assert journal.get_collection_entries("Courses") == [task, note]
+
+    journal.remove_from_collection(task.entry_id)
+    assert task.collection is None
+    assert journal.get_collection_entries("Courses") == [note]
+    journal.remove_from_collection(task.entry_id)  # déjà retirée : pas d'erreur
+
+
+def test_entry_is_in_one_collection_at_most(journal):
+    """Ajouter une entrée à une autre collection la déplace."""
+    journal.create_collection("A")
+    journal.create_collection("B")
+    task = journal.add_task("x")
+    journal.add_to_collection(task.entry_id, "A")
+    journal.add_to_collection(task.entry_id, "B")
+    assert journal.get_collection_entries("A") == []
+    assert journal.get_collection_entries("B") == [task]
+
+
+def test_collection_errors(journal):
+    """Collection ou entrée inconnue : erreurs prévues."""
+    task = journal.add_task("x")
+    with pytest.raises(CollectionError):
+        journal.add_to_collection(task.entry_id, "Fantôme")
+    with pytest.raises(EntryNotFoundError):
+        journal.add_to_collection("inconnu", "Fantôme")
+    with pytest.raises(EntryNotFoundError):
+        journal.remove_from_collection("inconnu")
+    with pytest.raises(CollectionError):
+        journal.get_collection_entries("Fantôme")
+    with pytest.raises(CollectionError):
+        journal.delete_collection("Fantôme")
+
+
+def test_delete_collection_keeps_its_entries(journal):
+    """Supprimer une collection conserve ses entrées."""
+    journal.create_collection("Courses")
+    task = journal.add_task("pain", collection="Courses")
+    journal.delete_collection("Courses")
+    assert "Courses" not in journal.collections
+    assert journal.index.references == {}
+    assert task.entry_id in journal.entries
+    assert task.collection is None
+
+
+def test_migrated_copy_stays_in_the_collection(journal):
+    """La copie migrée reste dans la collection de l'original."""
+    journal.create_collection("Pro")
+    task = journal.add_task("x", collection="Pro")
+    new = journal.migrate_task_to_day(task.entry_id, date(2026, 12, 2))
+    assert journal.get_collection_entries("Pro") == [task, new]
+
+
+# ======================================================================
+# Recherche
+# ======================================================================
+
+
+@pytest.fixture
+def searchable(journal):
+    """Journal contenant cinq entrées variées pour tester la recherche."""
+    journal.add_task("Acheter du pain", "boulangerie", log_date=date(2026, 12, 2))
+    journal.add_task("Payer le loyer", signifier=Signifier.PRIORITY)
+    done = journal.add_task("Appeler Paul", log_date=date(2026, 12, 3))
+    journal.complete_task(done.entry_id)
+    journal.add_note(
+        "Idée de PAIN maison", signifier=Signifier.IDEA, log_date=date(2026, 12, 5)
+    )
+    journal.add_event("Dîner", date(2026, 12, 4), "chez Paul")
+    return journal
+
+
+def names(entries):
+    """Retourne la liste des noms d'une liste d'entrées (pour comparer)."""
+    return [entry.name for entry in entries]
+
+
+def test_search_without_filter_returns_everything_sorted(searchable):
+    """Sans filtre, tout est retourné, trié par date."""
+    results = searchable.search()
+    assert len(results) == 5
+    dates = [entry.log_date for entry in results]
+    assert dates == sorted(dates)
+
+
+def test_search_query_ignores_case_and_looks_in_description(searchable):
+    """La requête cherche dans le nom et la description, sans la casse."""
+    assert set(names(searchable.search(query="pain"))) == {
+        "Acheter du pain",
+        "Idée de PAIN maison",
+    }
+    assert set(names(searchable.search(query="PAUL"))) == {"Appeler Paul", "Dîner"}
+    assert searchable.search(query="introuvable") == []
+
+
+def test_search_blank_query_is_not_a_filter(searchable):
+    """Une requête faite d'espaces ne filtre rien."""
+    assert len(searchable.search(query="  ")) == 5
+
+
+def test_search_by_type(searchable):
+    """Filtre par type d'entrée."""
+    assert len(searchable.search(entry_type=EntryType.TASK)) == 3
+    assert len(searchable.search(entry_type=EntryType.EVENT)) == 1
+
+
+def test_search_by_status_only_returns_tasks(searchable):
+    """Le filtre d'état exclut les notes et les événements."""
+    todo = searchable.search(status=TaskStatus.TODO)
+    assert set(names(todo)) == {"Acheter du pain", "Payer le loyer"}
+    assert names(searchable.search(status=TaskStatus.DONE)) == ["Appeler Paul"]
+
+
+def test_search_by_signifier(searchable):
+    """Filtre par signifiant."""
+    results = searchable.search(signifier=Signifier.PRIORITY)
+    assert names(results) == ["Payer le loyer"]
+
+
+def test_search_date_range_includes_both_ends(searchable):
+    """Les deux bornes de dates sont incluses."""
+    results = searchable.search(
+        start_date=date(2026, 12, 2), end_date=date(2026, 12, 4)
+    )
+    assert set(names(results)) == {"Acheter du pain", "Appeler Paul", "Dîner"}
+    assert len(searchable.search(start_date=date(2026, 12, 5))) == 1
+    assert len(searchable.search(end_date=date(2026, 12, 1))) == 1
+
+
+def test_search_filters_are_combined_with_and(searchable):
+    """Les filtres se combinent : l'entrée doit tous les respecter."""
+    results = searchable.search(
+        query="pain", entry_type=EntryType.TASK, status=TaskStatus.TODO
+    )
+    assert names(results) == ["Acheter du pain"]
+    assert searchable.search(query="pain", signifier=Signifier.PRIORITY) == []
+
+
+def test_search_invalid_dates(searchable):
+    """Dates invalides, ou début situé après la fin."""
+    with pytest.raises(InvalidDateError):
+        searchable.search(start_date="hier")
+    with pytest.raises(InvalidDateError):
+        searchable.search(end_date="demain")
+    with pytest.raises(InvalidDateError):
+        searchable.search(start_date=date(2026, 12, 9), end_date=date(2026, 12, 1))
