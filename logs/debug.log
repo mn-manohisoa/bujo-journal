@@ -1,0 +1,15 @@
+2026-12-01 17:19:04,623 | INFO     | bujo.journal | Ajout task « Faire les courses » (d4d0d8e6-a140-4d96-87d1-f3ce843e6ce7) le 2026-12-01.
+2026-12-01 17:19:04,623 | INFO     | bujo.journal | Ajout task « Rendre le rapport » (131cbcea-03c7-48c1-9e60-11161f5c262c) le 2026-12-01.
+2026-12-01 17:19:04,623 | INFO     | bujo.journal | Ajout event « Dentiste » (386d375d-12b2-4e23-aac3-5349e03bf2e0) le 2026-12-03.
+2026-12-01 17:19:04,623 | INFO     | bujo.journal | Ajout note « Idée : essayer le bullet journal » (53665fce-ad5e-4a4c-90bf-318dcbf70970) le 2026-12-01.
+2026-12-01 17:19:04,623 | DEBUG    | bujo.models | Tâche d4d0d8e6-a140-4d96-87d1-f3ce843e6ce7 : todo -> done.
+2026-12-01 17:19:04,623 | INFO     | bujo.journal | Tâche d4d0d8e6-a140-4d96-87d1-f3ce843e6ce7 terminée.
+2026-12-01 17:19:04,624 | DEBUG    | bujo.models | Tâche 131cbcea-03c7-48c1-9e60-11161f5c262c : todo -> migrated.
+2026-12-01 17:19:04,624 | INFO     | bujo.journal | Tâche 131cbcea-03c7-48c1-9e60-11161f5c262c migrée : copie c05ac2ac-c418-492d-96ac-46d9d4a588e1 créée le 2026-12-02.
+2026-12-01 17:19:04,624 | ERROR    | bujo.journal | Échec de complete_task : Transition interdite : done -> done.
+2026-12-01 17:19:04,624 | ERROR    | bujo.journal | Échec de get_entry : Aucune entrée d'identifiant 'identifiant-inconnu'.
+2026-12-01 17:19:04,624 | ERROR    | bujo.journal | Échec de add_task : Le nom ne peut pas être vide.
+2026-12-01 17:19:04,626 | INFO     | bujo.persistence | Journal sauvegardé dans /tmp/tmpxcokr1qz/journal.json (5 entrée(s))
+2026-12-01 17:19:04,626 | INFO     | bujo.persistence | Journal chargé depuis /tmp/tmpxcokr1qz/journal.json (5 entrée(s))
+2026-12-01 17:19:04,627 | INFO     | bujo.persistence | Journal exporté en Markdown dans /tmp/tmpxcokr1qz/jour.md
+2026-12-01 17:19:04,627 | CRITICAL | bujo.persistence | Journal corrompu (/tmp/tmpxcokr1qz/journal.json) : JSON invalide : Expecting property name enclosed in double quotes: line 1 column 3 (char 2)
