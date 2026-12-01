@@ -83,7 +83,7 @@ def test_index_register_and_list_all_sorted():
 
 
 def test_index_unregister():
-    """unregister retire la référence, et ne plante pas si elle est absente."""
+    """Retirer une référence marche, et ne plante pas si elle est absente."""
     index = Index()
     index.register("Courses", "collection")
     index.unregister("Courses")
@@ -103,7 +103,7 @@ def test_index_empty_label():
 
 
 def test_daily_log_pending_tasks_and_types():
-    """DailyLog sait filtrer les tâches à faire et les types d'entrées."""
+    """Le log d'un jour sait filtrer les tâches à faire et les types."""
     todo = Task("a", log_date=TODAY)
     done = Task("b", log_date=TODAY)
     done.complete()
@@ -114,7 +114,7 @@ def test_daily_log_pending_tasks_and_types():
 
 
 def test_monthly_log_groups_entries_by_day():
-    """MonthlyLog regroupe les entrées jour par jour, dans l'ordre."""
+    """Le log d'un mois regroupe les entrées jour par jour, dans l'ordre."""
     late = Note("tard", log_date=date(2026, 12, 20))
     early_task = Task("tôt", log_date=date(2026, 12, 2))
     early_note = Note("tôt bis", log_date=date(2026, 12, 2))
@@ -128,7 +128,7 @@ def test_monthly_log_groups_entries_by_day():
 
 
 def test_future_log_months_are_sorted():
-    """FutureLog expose ses mois du plus proche au plus lointain."""
+    """Le Future Log expose ses mois du plus proche au plus lointain."""
     jan = Note("jan", log_date=date(2027, 1, 5))
     feb = Note("fév", log_date=date(2027, 2, 5))
     log = FutureLog({(2027, 2): [feb], (2027, 1): [jan]})
@@ -151,7 +151,7 @@ def test_new_journal_is_empty(journal):
 
 
 def test_today_comes_from_the_clock(journal):
-    """today utilise l'horloge fournie, pas la vraie date."""
+    """La date du jour vient de l'horloge fournie, pas de la vraie date."""
     assert journal.today == TODAY
 
 
