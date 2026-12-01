@@ -14,13 +14,14 @@ from __future__ import annotations
 import functools
 import logging
 from collections.abc import Callable
-from datetime import date, time
+from datetime import date, time, timedelta
 from typing import Any
 
 from bujo.exceptions import (
     BujoError,
     CollectionError,
     EntryNotFoundError,
+    InvalidDateError,
     InvalidStateTransitionError,
 )
 from bujo.models import (
@@ -75,6 +76,30 @@ def _sort_key(entry: Entry) -> tuple:
 def _is_pending(entry: Entry) -> bool:
     """Indique si l'entrée est une tâche encore à faire (`TODO`)."""
     return isinstance(entry, Task) and entry.status == TaskStatus.TODO
+
+
+def _year_month(day: date) -> tuple[int, int]:
+    """Retourne `(année, mois)` d'une date, pratique pour comparer."""
+    return (day.year, day.month)
+
+
+def _first_of_month(year: int, month: int) -> date:
+    """Retourne le 1er jour d'un mois.
+
+    Args:
+        year: Année.
+        month: Mois, de 1 à 12.
+
+    Returns:
+        La date du 1er du mois.
+
+    Raises:
+        InvalidDateError: Si l'année ou le mois est invalide.
+    """
+    try:
+        return date(year, month, 1)
+    except (TypeError, ValueError, OverflowError) as error:
+        raise InvalidDateError(f"Mois invalide : {year!r}-{month!r}.") from error
 
 
 # ----------------------------------------------------------------------
@@ -286,6 +311,49 @@ class Journal:
             "Ajout %s « %s » (%s) le %s.",
             entry.entry_type.value, entry.name, entry.entry_id, entry.log_date,
         )
+
+    def _migrate(self, task: Task, target: date, scheduled: bool) -> Task:
+        """Migre (ou planifie) une tâche vers une date cible.
+
+        L'ancienne tâche change d'état et une nouvelle tâche `TODO` est
+        créée à la date cible. Les deux tâches sont liées.
+
+        Les dates sont vérifiées avant d'appeler cette méthode : ainsi,
+        en cas d'erreur de date, la tâche d'origine n'a pas été modifiée.
+
+        Args:
+            task: Tâche à migrer.
+            target: Date de la nouvelle tâche.
+            scheduled: `True` pour planifier (Future Log), `False` pour
+                migrer.
+
+        Returns:
+            La nouvelle tâche.
+        """
+        if scheduled:
+            task.mark_scheduled()
+        else:
+            task.mark_migrated()
+
+        new_task = Task(
+            name=task.name,
+            description=task.description,
+            log_date=target,
+            signifier=task.signifier,
+            collection=task.collection,
+        )
+        task.migrated_to = new_task.entry_id
+        new_task.migrated_from = task.entry_id
+        self.entries[new_task.entry_id] = new_task
+
+        logger.info(
+            "Tâche %s %s : copie %s créée le %s.",
+            task.entry_id,
+            "planifiée" if scheduled else "migrée",
+            new_task.entry_id,
+            target,
+        )
+        return new_task
 
     # --- Ajout ---------------------------------------------------------
 
@@ -529,3 +597,146 @@ class Journal:
                     other.migrated_from = None
         del self.entries[entry_id]
         logger.info("Suppression de « %s » (%s).", entry.name, entry_id)
+
+    # --- Migration -----------------------------------------------------
+
+    @_log_errors
+    def migrate_task_to_day(self, entry_id: str, target_date: date) -> Task:
+        """Migre une tâche vers un jour postérieur.
+
+        Args:
+            entry_id: Identifiant de la tâche.
+            target_date: Jour cible, strictement après le jour de la tâche.
+
+        Returns:
+            La nouvelle tâche `TODO`, créée à la date cible.
+
+        Raises:
+            EntryNotFoundError: Si l'identifiant est inconnu.
+            InvalidDateError: Si la date cible n'est pas postérieure.
+            InvalidStateTransitionError: Si l'entrée n'est pas une tâche
+                à faire.
+        """
+        task = self._lookup_task(entry_id)
+        target = validate_date(target_date)
+        if target <= task.log_date:
+            raise InvalidDateError(
+                f"La date cible {target} doit être après le {task.log_date}."
+            )
+        return self._migrate(task, target, scheduled=False)
+
+    @_log_errors
+    def migrate_task_to_month(
+        self, entry_id: str, target_year: int, target_month: int
+    ) -> Task:
+        """Migre une tâche vers un mois postérieur.
+
+        Args:
+            entry_id: Identifiant de la tâche.
+            target_year: Année cible.
+            target_month: Mois cible, de 1 à 12.
+
+        Returns:
+            La nouvelle tâche `TODO`, datée du 1er du mois cible.
+
+        Raises:
+            EntryNotFoundError: Si l'identifiant est inconnu.
+            InvalidDateError: Si le mois est invalide ou n'est pas
+                postérieur au mois de la tâche.
+            InvalidStateTransitionError: Si l'entrée n'est pas une tâche
+                à faire.
+        """
+        task = self._lookup_task(entry_id)
+        target = _first_of_month(target_year, target_month)
+        if _year_month(target) <= _year_month(task.log_date):
+            raise InvalidDateError(
+                f"Le mois cible {target_year}-{target_month:02d} doit être "
+                "après le mois de la tâche."
+            )
+        return self._migrate(task, target, scheduled=False)
+
+    @_log_errors
+    def schedule_task_to_future(
+        self, entry_id: str, target_year: int, target_month: int
+    ) -> Task:
+        """Planifie une tâche dans le Future Log.
+
+        Args:
+            entry_id: Identifiant de la tâche.
+            target_year: Année cible.
+            target_month: Mois cible, de 1 à 12.
+
+        Returns:
+            La nouvelle tâche `TODO`, datée du 1er du mois cible.
+
+        Raises:
+            EntryNotFoundError: Si l'identifiant est inconnu.
+            InvalidDateError: Si le mois est invalide ou n'est pas
+                postérieur au mois courant.
+            InvalidStateTransitionError: Si l'entrée n'est pas une tâche
+                à faire.
+        """
+        task = self._lookup_task(entry_id)
+        target = _first_of_month(target_year, target_month)
+        if _year_month(target) <= _year_month(self.today):
+            raise InvalidDateError(
+                f"Le mois cible {target_year}-{target_month:02d} doit être "
+                "après le mois courant."
+            )
+        return self._migrate(task, target, scheduled=True)
+
+    @_log_errors
+    def migrate_day(self, source: date, target: date | None = None) -> list[Task]:
+        """Migre toutes les tâches `TODO` d'un jour.
+
+        Args:
+            source: Jour à vider.
+            target: Jour cible (le lendemain par défaut).
+
+        Returns:
+            Les nouvelles tâches créées (liste vide s'il n'y en a pas).
+
+        Raises:
+            InvalidDateError: Si une date est invalide ou si la cible
+                n'est pas postérieure à la source.
+        """
+        source_day = validate_date(source)
+        if target is None:
+            target_day = source_day + timedelta(days=1)
+        else:
+            target_day = validate_date(target)
+        if target_day <= source_day:
+            raise InvalidDateError(
+                f"La date cible {target_day} doit être après le {source_day}."
+            )
+
+        new_tasks = []
+        for task in self.get_pending_tasks(source_day):
+            new_tasks.append(self._migrate(task, target_day, scheduled=False))
+        return new_tasks
+
+    @_log_errors
+    def migrate_month(self, year: int, month: int) -> list[Task]:
+        """Migre toutes les tâches `TODO` d'un mois vers le mois suivant.
+
+        Args:
+            year: Année du mois à vider.
+            month: Mois à vider, de 1 à 12.
+
+        Returns:
+            Les nouvelles tâches, datées du 1er du mois suivant.
+
+        Raises:
+            InvalidDateError: Si l'année ou le mois est invalide.
+        """
+        _first_of_month(year, month)  # sert seulement à vérifier les valeurs
+        if month == 12:
+            target = date(year + 1, 1, 1)
+        else:
+            target = date(year, month + 1, 1)
+
+        new_tasks = []
+        for task in self.get_pending_tasks():
+            if _year_month(task.log_date) == (year, month):
+                new_tasks.append(self._migrate(task, target, scheduled=False))
+        return new_tasks
