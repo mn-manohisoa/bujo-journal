@@ -326,3 +326,202 @@ def test_delete_entry(journal):
     assert task.entry_id not in journal.entries
     with pytest.raises(EntryNotFoundError):
         journal.get_entry(task.entry_id)
+
+
+def test_delete_copy_clears_link_of_original(journal):
+    """Supprimer la copie migrée remet migrated_to de l'original à None."""
+    original = journal.add_task("x")
+    copy_ = journal.migrate_task_to_day(original.entry_id, date(2026, 12, 2))
+    journal.delete_entry(copy_.entry_id)
+    assert original.migrated_to is None
+
+
+def test_delete_original_clears_link_of_copy(journal):
+    """Supprimer l'original remet migrated_from de la copie à None."""
+    original = journal.add_task("x")
+    copy_ = journal.migrate_task_to_day(original.entry_id, date(2026, 12, 2))
+    journal.delete_entry(original.entry_id)
+    assert copy_.migrated_from is None
+
+
+# ======================================================================
+# Migration
+# ======================================================================
+
+
+def test_migrate_to_day_creates_linked_copy(journal):
+    """Migrer crée une nouvelle tâche liée à l'ancienne."""
+    original = journal.add_task(
+        "Rapport", "Section 2", signifier=Signifier.PRIORITY
+    )
+    new = journal.migrate_task_to_day(original.entry_id, date(2026, 12, 3))
+
+    assert original.status == TaskStatus.MIGRATED
+    assert new.status == TaskStatus.TODO
+    assert new.entry_id != original.entry_id
+    assert new.log_date == date(2026, 12, 3)
+    assert new.name == "Rapport"
+    assert new.description == "Section 2"
+    assert new.signifier == Signifier.PRIORITY
+    assert original.migrated_to == new.entry_id
+    assert new.migrated_from == original.entry_id
+    assert journal.entries[new.entry_id] is new
+
+
+def test_migrate_to_day_needs_a_later_date(journal):
+    """La date cible doit être strictement après celle de la tâche."""
+    task = journal.add_task("x")
+    with pytest.raises(InvalidDateError):
+        journal.migrate_task_to_day(task.entry_id, date(2026, 12, 1))  # même jour
+    with pytest.raises(InvalidDateError):
+        journal.migrate_task_to_day(task.entry_id, date(2026, 11, 30))  # avant
+    # La tâche n'a pas bougé et aucune copie n'a été créée.
+    assert task.status == TaskStatus.TODO
+    assert len(journal.entries) == 1
+
+
+def test_migrate_to_day_with_wrong_type(journal):
+    """Une date cible qui n'est pas une date est refusée."""
+    task = journal.add_task("x")
+    with pytest.raises(InvalidDateError):
+        journal.migrate_task_to_day(task.entry_id, "demain")
+
+
+def test_migrate_to_month(journal):
+    """Migrer vers un mois date la copie du 1er de ce mois."""
+    task = journal.add_task("x")
+    new = journal.migrate_task_to_month(task.entry_id, 2027, 3)
+    assert new.log_date == date(2027, 3, 1)
+    assert task.status == TaskStatus.MIGRATED
+
+
+def test_migrate_to_month_invalid(journal):
+    """Le mois doit être valide et après le mois de la tâche."""
+    task = journal.add_task("x")
+    for year, month in [(2026, 12), (2026, 11), (2026, 13), (2026, 0)]:
+        with pytest.raises(InvalidDateError):
+            journal.migrate_task_to_month(task.entry_id, year, month)
+    assert task.status == TaskStatus.TODO
+
+
+def test_schedule_to_future(journal):
+    """Planifier crée une copie au 1er du mois futur."""
+    task = journal.add_task("x")
+    new = journal.schedule_task_to_future(task.entry_id, 2027, 1)
+    assert task.status == TaskStatus.SCHEDULED
+    assert new.log_date == date(2027, 1, 1)
+    assert task.migrated_to == new.entry_id
+    assert new.migrated_from == task.entry_id
+
+
+def test_schedule_to_future_invalid(journal):
+    """Le mois cible doit être valide et après le mois courant."""
+    task = journal.add_task("x")
+    for year, month in [(2026, 12), (2026, 1), (2027, 14)]:
+        with pytest.raises(InvalidDateError):
+            journal.schedule_task_to_future(task.entry_id, year, month)
+    assert task.status == TaskStatus.TODO
+
+
+def test_migrate_note_or_event_is_refused(journal):
+    """On ne peut migrer ni une note ni un événement."""
+    note = journal.add_note("n")
+    event = journal.add_event("e", TODAY)
+    for entry in (note, event):
+        with pytest.raises(InvalidStateTransitionError):
+            journal.migrate_task_to_day(entry.entry_id, date(2026, 12, 5))
+        with pytest.raises(InvalidStateTransitionError):
+            journal.migrate_task_to_month(entry.entry_id, 2027, 1)
+        with pytest.raises(InvalidStateTransitionError):
+            journal.schedule_task_to_future(entry.entry_id, 2027, 1)
+
+
+def test_migrate_task_that_is_not_todo_is_refused(journal):
+    """On ne migre ni une tâche terminée, ni une tâche déjà migrée."""
+    done = journal.add_task("fait")
+    journal.complete_task(done.entry_id)
+    with pytest.raises(InvalidStateTransitionError):
+        journal.migrate_task_to_day(done.entry_id, date(2026, 12, 5))
+
+    already = journal.add_task("déjà migrée")
+    journal.migrate_task_to_day(already.entry_id, date(2026, 12, 5))
+    with pytest.raises(InvalidStateTransitionError):
+        journal.migrate_task_to_day(already.entry_id, date(2026, 12, 6))
+
+
+def test_migrate_unknown_id(journal):
+    """Migrer un identifiant inconnu lève EntryNotFoundError."""
+    with pytest.raises(EntryNotFoundError):
+        journal.migrate_task_to_day("inconnu", date(2026, 12, 5))
+
+
+def test_migrate_day_default_target_is_tomorrow(journal):
+    """migrate_day migre les tâches TODO du jour vers le lendemain."""
+    a = journal.add_task("a")
+    b = journal.add_task("b")
+    done = journal.add_task("fait")
+    journal.complete_task(done.entry_id)
+    other_day = journal.add_task("autre jour", log_date=date(2026, 12, 8))
+
+    new_tasks = journal.migrate_day(TODAY)
+
+    assert len(new_tasks) == 2
+    assert {task.name for task in new_tasks} == {"a", "b"}
+    for task in new_tasks:
+        assert task.log_date == date(2026, 12, 2)
+    assert a.status == TaskStatus.MIGRATED
+    assert b.status == TaskStatus.MIGRATED
+    assert done.status == TaskStatus.DONE  # pas touchée
+    assert other_day.status == TaskStatus.TODO  # pas touchée
+
+
+def test_migrate_day_with_explicit_target(journal):
+    """On peut choisir la date cible."""
+    journal.add_task("a")
+    new_tasks = journal.migrate_day(TODAY, date(2026, 12, 10))
+    assert len(new_tasks) == 1
+    assert new_tasks[0].log_date == date(2026, 12, 10)
+
+
+def test_migrate_day_without_tasks(journal):
+    """Un jour sans tâche à migrer retourne une liste vide."""
+    assert journal.migrate_day(TODAY) == []
+
+
+def test_migrate_day_target_must_be_later(journal):
+    """La cible doit suivre la source, même s'il n'y a aucune tâche."""
+    with pytest.raises(InvalidDateError):
+        journal.migrate_day(TODAY, date(2026, 12, 1))
+    with pytest.raises(InvalidDateError):
+        journal.migrate_day(TODAY, date(2026, 11, 1))
+
+
+def test_migrate_month_goes_to_first_of_next_month(journal):
+    """migrate_month envoie les tâches TODO au 1er du mois suivant."""
+    in_month = journal.add_task("décembre", log_date=date(2026, 12, 20))
+    journal.add_task("janvier", log_date=date(2027, 1, 3))
+    done = journal.add_task("fait")
+    journal.complete_task(done.entry_id)
+
+    new_tasks = journal.migrate_month(2026, 12)
+
+    assert [task.name for task in new_tasks] == ["décembre"]
+    assert new_tasks[0].log_date == date(2027, 1, 1)  # décembre -> janvier suivant
+    assert in_month.status == TaskStatus.MIGRATED
+
+
+def test_migrate_month_in_the_middle_of_the_year(journal):
+    """Hors décembre, le mois suivant reste dans la même année."""
+    journal.add_task("déc", log_date=date(2026, 12, 3))
+    assert journal.migrate_month(2026, 3) == []  # rien en mars
+    journal.add_task("mars", log_date=date(2026, 3, 3))
+    new_tasks = journal.migrate_month(2026, 3)
+    assert new_tasks[0].log_date == date(2026, 4, 1)
+
+
+def test_migrate_month_invalid_month(journal):
+    """Un mois invalide est refusé."""
+    with pytest.raises(InvalidDateError):
+        journal.migrate_month(2026, 0)
+    with pytest.raises(InvalidDateError):
+        journal.migrate_month(2026, 13)
