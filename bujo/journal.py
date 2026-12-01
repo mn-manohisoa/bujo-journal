@@ -20,9 +20,11 @@ from typing import Any
 from bujo.exceptions import (
     BujoError,
     CollectionError,
+    EmptyNameError,
     EntryNotFoundError,
     InvalidDateError,
     InvalidStateTransitionError,
+    PersistenceError,
 )
 from bujo.models import (
     Entry,
@@ -38,6 +40,8 @@ from bujo.models import (
 
 logger = logging.getLogger(__name__)
 
+# Version du format JSON. Si le format change un jour, on augmente ce nombre.
+SCHEMA_VERSION = 1
 
 # Texte enregistré dans l'index pour chaque collection.
 COLLECTION_LOCATION = "collection"
@@ -958,3 +962,102 @@ class Journal:
                 continue
             results.append(entry)
         return sorted(results, key=_sort_key)
+
+    # --- Sérialisation -------------------------------------------------
+
+    def to_dict(self) -> dict[str, Any]:
+        """Transforme le journal en dictionnaire compatible JSON.
+
+        Returns:
+            Un dictionnaire au format décrit dans `CONTRAT.md`.
+        """
+        entries = sorted(self.entries.values(), key=_sort_key)
+        collections = []
+        for collection in self.collections.values():
+            collections.append(
+                {"name": collection.name, "description": collection.description}
+            )
+        return {
+            "version": SCHEMA_VERSION,
+            "title": self.title,
+            "entries": [entry.to_dict() for entry in entries],
+            "collections": collections,
+            "index": dict(self.index.references),
+        }
+
+    @classmethod
+    def from_dict(
+        cls, data: dict[str, Any], clock: Callable[[], date] = date.today
+    ) -> Journal:
+        """Reconstruit un journal à partir d'un dictionnaire.
+
+        Args:
+            data: Dictionnaire produit par `to_dict` (ou lu dans un JSON).
+            clock: Horloge du nouveau journal.
+
+        Returns:
+            Le journal reconstruit.
+
+        Raises:
+            PersistenceError: Si les données sont invalides : mauvais
+                type, clé manquante, version inconnue, entrée corrompue,
+                identifiant en double ou collection inconnue.
+        """
+        try:
+            return cls._load(data, clock)
+        except (EmptyNameError, InvalidDateError) as error:
+            # Un nom vide ou une date fausse dans le fichier = fichier invalide.
+            logger.error("Journal illisible : %s", error)
+            raise PersistenceError(f"Données invalides : {error}") from error
+        except PersistenceError as error:
+            logger.error("Journal illisible : %s", error)
+            raise
+
+    @classmethod
+    def _load(cls, data: Any, clock: Callable[[], date]) -> Journal:
+        """Vérifie les données puis construit le journal."""
+        if not isinstance(data, dict):
+            raise PersistenceError("Les données du journal doivent être un objet.")
+        for key in ("version", "title", "entries", "collections", "index"):
+            if key not in data:
+                raise PersistenceError(f"Clé manquante : {key!r}.")
+        if data["version"] != SCHEMA_VERSION:
+            raise PersistenceError(f"Version inconnue : {data['version']!r}.")
+        if not isinstance(data["title"], str):
+            raise PersistenceError("Le titre doit être une chaîne de caractères.")
+        if not isinstance(data["entries"], list):
+            raise PersistenceError("« entries » doit être une liste.")
+        if not isinstance(data["collections"], list):
+            raise PersistenceError("« collections » doit être une liste.")
+        if not isinstance(data["index"], dict):
+            raise PersistenceError("« index » doit être un objet.")
+
+        journal = cls(title=data["title"], clock=clock)
+
+        # On charge les collections avant les entrées, pour pouvoir vérifier
+        # que chaque entrée référence une collection qui existe.
+        for raw in data["collections"]:
+            if not isinstance(raw, dict) or "name" not in raw:
+                raise PersistenceError("Collection invalide.")
+            collection = Collection(raw["name"], raw.get("description", ""))
+            if collection.name in journal.collections:
+                raise PersistenceError(f"Collection en double : {collection.name!r}.")
+            journal.collections[collection.name] = collection
+
+        for raw in data["entries"]:
+            entry = Entry.from_dict(raw)
+            if entry.entry_id in journal.entries:
+                raise PersistenceError(f"Identifiant en double : {entry.entry_id!r}.")
+            if entry.collection is not None and entry.collection not in journal.collections:
+                raise PersistenceError(
+                    f"L'entrée {entry.entry_id!r} référence une collection "
+                    f"inconnue : {entry.collection!r}."
+                )
+            journal.entries[entry.entry_id] = entry
+
+        for label, location in data["index"].items():
+            if not isinstance(label, str) or not isinstance(location, str):
+                raise PersistenceError("Référence d'index invalide.")
+            journal.index.register(label, location)
+
+        return journal
