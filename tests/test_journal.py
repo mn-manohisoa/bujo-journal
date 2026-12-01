@@ -8,6 +8,9 @@ Organisation : un bloc par sujet (ajout, lecture, migration, etc.).
 Chaque test vérifie une seule idée, et son nom la décrit.
 """
 
+import copy
+import json
+import logging
 from datetime import date, time
 
 import pytest
@@ -18,6 +21,7 @@ from bujo.exceptions import (
     EntryNotFoundError,
     InvalidDateError,
     InvalidStateTransitionError,
+    PersistenceError,
 )
 from bujo.journal import (
     Collection,
@@ -27,15 +31,7 @@ from bujo.journal import (
     Journal,
     MonthlyLog,
 )
-from bujo.models import (
-    EntryType,
-    Event,
-    Note,
-    Signifier,
-    Task,
-    TaskStatus,
-)
-
+from bujo.models import EntryType, Event, Note, Signifier, Task, TaskStatus
 
 TODAY = date(2026, 12, 1)
 
@@ -44,6 +40,20 @@ TODAY = date(2026, 12, 1)
 def journal():
     """Fournit un journal vide dont « aujourd'hui » est le 1er décembre 2026."""
     return Journal(clock=lambda: TODAY)
+
+
+def make_full_journal():
+    """Construit un journal contenant un peu de tout (pour la sérialisation)."""
+    full = Journal(title="Test", clock=lambda: TODAY)
+    full.create_collection("Courses", "Liste")
+    full.add_task("pain", collection="Courses", signifier=Signifier.PRIORITY)
+    full.add_note("idée", signifier=Signifier.IDEA)
+    full.add_event("dîner", date(2026, 12, 4), event_time=time(19, 30))
+    to_migrate = full.add_task("migrée")
+    full.migrate_task_to_day(to_migrate.entry_id, date(2026, 12, 2))
+    done = full.add_task("faite")
+    full.complete_task(done.entry_id)
+    return full
 
 
 # ======================================================================
@@ -789,3 +799,188 @@ def test_search_invalid_dates(searchable):
         searchable.search(end_date="demain")
     with pytest.raises(InvalidDateError):
         searchable.search(start_date=date(2026, 12, 9), end_date=date(2026, 12, 1))
+
+
+# ======================================================================
+# Sérialisation
+# ======================================================================
+
+
+def test_to_dict_follows_the_contract_format():
+    """Le dictionnaire a les clés prévues par le contrat."""
+    data = make_full_journal().to_dict()
+    assert set(data) == {"version", "title", "entries", "collections", "index"}
+    assert data["version"] == 1
+    assert data["collections"] == [{"name": "Courses", "description": "Liste"}]
+    assert data["index"] == {"Courses": "collection"}
+    types = {entry["type"] for entry in data["entries"]}
+    assert types == {"task", "note", "event"}
+
+
+def test_roundtrip_through_json():
+    """Journal -> dict -> texte JSON -> dict -> journal : rien ne se perd."""
+    original = make_full_journal()
+    text = json.dumps(original.to_dict())
+    loaded = Journal.from_dict(json.loads(text), clock=lambda: TODAY)
+
+    assert loaded.title == "Test"
+    assert loaded.today == TODAY
+    assert set(loaded.entries) == set(original.entries)
+    for entry_id, entry in original.entries.items():
+        assert loaded.entries[entry_id].to_dict() == entry.to_dict()
+    assert loaded.collections["Courses"].description == "Liste"
+    assert loaded.index.references == original.index.references
+
+
+def test_roundtrip_of_empty_journal():
+    """Un journal vide se sérialise et se recharge."""
+    loaded = Journal.from_dict(Journal().to_dict())
+    assert loaded.entries == {}
+
+
+def test_from_dict_rejects_non_dict():
+    """Des données qui ne sont pas un dictionnaire sont refusées."""
+    for bad in (None, [], "texte", 3):
+        with pytest.raises(PersistenceError):
+            Journal.from_dict(bad)
+
+
+def test_from_dict_rejects_missing_key():
+    """Chaque clé obligatoire manquante provoque une erreur."""
+    for key in ("version", "title", "entries", "collections", "index"):
+        data = make_full_journal().to_dict()
+        del data[key]
+        with pytest.raises(PersistenceError):
+            Journal.from_dict(data)
+
+
+def test_from_dict_rejects_wrong_values():
+    """Version inconnue ou valeurs du mauvais type : refusées."""
+    bad_values = [
+        ("version", 99),
+        ("title", 12),
+        ("entries", {}),
+        ("collections", "x"),
+        ("index", []),
+    ]
+    for key, value in bad_values:
+        data = make_full_journal().to_dict()
+        data[key] = value
+        with pytest.raises(PersistenceError):
+            Journal.from_dict(data)
+
+
+def test_from_dict_rejects_unknown_entry_type():
+    """Une entrée d'un type inconnu est refusée."""
+    data = make_full_journal().to_dict()
+    data["entries"].append({"type": "banane"})
+    with pytest.raises(PersistenceError):
+        Journal.from_dict(data)
+
+
+def test_from_dict_rejects_entry_that_is_not_an_object():
+    """Une entrée qui n'est pas un objet est refusée."""
+    data = make_full_journal().to_dict()
+    data["entries"].append("pas un objet")
+    with pytest.raises(PersistenceError):
+        Journal.from_dict(data)
+
+
+def test_from_dict_rejects_empty_name_in_file():
+    """Un nom vide dans le fichier donne une PersistenceError."""
+    data = make_full_journal().to_dict()
+    data["entries"][0]["name"] = ""
+    with pytest.raises(PersistenceError):
+        Journal.from_dict(data)
+
+
+def test_from_dict_rejects_bad_date_in_file():
+    """Une date illisible dans le fichier donne une PersistenceError."""
+    data = make_full_journal().to_dict()
+    data["entries"][0]["log_date"] = "pas une date"
+    with pytest.raises(PersistenceError):
+        Journal.from_dict(data)
+
+
+def test_from_dict_rejects_duplicate_entry_id():
+    """Deux entrées avec le même identifiant sont refusées."""
+    data = make_full_journal().to_dict()
+    data["entries"].append(copy.deepcopy(data["entries"][0]))
+    with pytest.raises(PersistenceError):
+        Journal.from_dict(data)
+
+
+def test_from_dict_rejects_bad_collections():
+    """Collection invalide, au nom vide ou en double : refusée."""
+    bad_lists = [
+        [{"description": "pas de nom"}],
+        ["pas un objet"],
+        [{"name": " "}],
+        [{"name": "A"}, {"name": "A"}],
+    ]
+    for bad in bad_lists:
+        data = make_full_journal().to_dict()
+        data["entries"] = []
+        data["collections"] = bad
+        with pytest.raises(PersistenceError):
+            Journal.from_dict(data)
+
+
+def test_from_dict_rejects_entry_with_unknown_collection():
+    """Une entrée qui référence une collection absente est refusée."""
+    data = make_full_journal().to_dict()
+    data["collections"] = []
+    with pytest.raises(PersistenceError):
+        Journal.from_dict(data)
+
+
+def test_from_dict_rejects_bad_index():
+    """Une référence d'index invalide est refusée."""
+    data = make_full_journal().to_dict()
+    data["index"] = {"Courses": 3}
+    with pytest.raises(PersistenceError):
+        Journal.from_dict(data)
+    data["index"] = {" ": "collection"}
+    with pytest.raises(PersistenceError):
+        Journal.from_dict(data)
+
+
+# ======================================================================
+# Journalisation (logging)
+# ======================================================================
+# `caplog` est une fixture de pytest qui enregistre les messages de log
+# pendant le test, ce qui permet de les compter.
+
+
+def test_successful_actions_are_logged_as_info(journal, caplog):
+    """Chaque action réussie écrit une ligne INFO."""
+    with caplog.at_level(logging.INFO, logger="bujo.journal"):
+        task = journal.add_task("x")
+        journal.complete_task(task.entry_id)
+        journal.delete_entry(task.entry_id)
+    info_lines = [r for r in caplog.records if r.levelno == logging.INFO]
+    assert len(info_lines) == 3
+
+
+def test_each_failure_is_logged_once_as_error(journal, caplog):
+    """Chaque échec écrit une seule ligne ERROR, puis l'erreur est levée."""
+    with caplog.at_level(logging.INFO, logger="bujo.journal"):
+        with pytest.raises(EntryNotFoundError):
+            journal.complete_task("inconnu")
+        with pytest.raises(EmptyNameError):
+            journal.add_task("")
+    error_lines = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(error_lines) == 2
+
+
+def test_unreadable_journal_is_logged_as_error(caplog):
+    """Un journal illisible écrit une ligne ERROR."""
+    with caplog.at_level(logging.INFO, logger="bujo.journal"):
+        with pytest.raises(PersistenceError):
+            Journal.from_dict({})
+        data = Journal().to_dict()
+        data["collections"] = [{"name": " "}]
+        with pytest.raises(PersistenceError):
+            Journal.from_dict(data)
+    error_lines = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(error_lines) == 2
