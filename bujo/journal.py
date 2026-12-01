@@ -21,6 +21,7 @@ from bujo.exceptions import (
     BujoError,
     CollectionError,
     EntryNotFoundError,
+    InvalidStateTransitionError,
 )
 from bujo.models import (
     Entry,
@@ -263,6 +264,16 @@ class Journal:
             raise EntryNotFoundError(f"Aucune entrée d'identifiant {entry_id!r}.")
         return self.entries[entry_id]
 
+    def _lookup_task(self, entry_id: str) -> Task:
+        """Retourne la tâche, ou lève une erreur si ce n'est pas une tâche."""
+        entry = self._lookup(entry_id)
+        if not isinstance(entry, Task):
+            raise InvalidStateTransitionError(
+                f"« {entry.name} » est de type {entry.entry_type.value} : "
+                "seule une tâche peut changer d'état."
+            )
+        return entry
+
     def _check_collection(self, collection: str | None) -> None:
         """Vérifie qu'une collection existe (`None` est toujours accepté)."""
         if collection is not None and collection not in self.collections:
@@ -452,3 +463,69 @@ class Journal:
         wanted = name.strip().casefold()  # casefold = minuscules « renforcées »
         found = [e for e in self.entries.values() if e.name.casefold() == wanted]
         return sorted(found, key=_sort_key)
+
+    # --- Cycle de vie et suppression -----------------------------------
+
+    @_log_errors
+    def complete_task(self, entry_id: str) -> Task:
+        """Termine une tâche.
+
+        Args:
+            entry_id: Identifiant de la tâche.
+
+        Returns:
+            La tâche terminée.
+
+        Raises:
+            EntryNotFoundError: Si l'identifiant est inconnu.
+            InvalidStateTransitionError: Si l'entrée n'est pas une tâche
+                à faire.
+        """
+        task = self._lookup_task(entry_id)
+        task.complete()
+        logger.info("Tâche %s terminée.", entry_id)
+        return task
+
+    @_log_errors
+    def abandon_task(self, entry_id: str) -> Task:
+        """Abandonne une tâche.
+
+        Args:
+            entry_id: Identifiant de la tâche.
+
+        Returns:
+            La tâche abandonnée.
+
+        Raises:
+            EntryNotFoundError: Si l'identifiant est inconnu.
+            InvalidStateTransitionError: Si l'entrée n'est pas une tâche
+                à faire.
+        """
+        task = self._lookup_task(entry_id)
+        task.abandon()
+        logger.info("Tâche %s abandonnée.", entry_id)
+        return task
+
+    @_log_errors
+    def delete_entry(self, entry_id: str) -> None:
+        """Supprime une entrée.
+
+        Si l'entrée était liée à une autre tâche par une migration, le
+        lien de cette autre tâche est remis à `None`, pour qu'il ne
+        pointe pas vers un identifiant qui n'existe plus.
+
+        Args:
+            entry_id: Identifiant de l'entrée.
+
+        Raises:
+            EntryNotFoundError: Si l'identifiant est inconnu.
+        """
+        entry = self._lookup(entry_id)
+        for other in self.entries.values():
+            if isinstance(other, Task):
+                if other.migrated_to == entry_id:
+                    other.migrated_to = None
+                if other.migrated_from == entry_id:
+                    other.migrated_from = None
+        del self.entries[entry_id]
+        logger.info("Suppression de « %s » (%s).", entry.name, entry_id)
