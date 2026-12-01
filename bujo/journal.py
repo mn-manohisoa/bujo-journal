@@ -740,3 +740,60 @@ class Journal:
             if _year_month(task.log_date) == (year, month):
                 new_tasks.append(self._migrate(task, target, scheduled=False))
         return new_tasks
+
+    # --- Vues ----------------------------------------------------------
+
+    @_log_errors
+    def get_daily_log(self, log_date: date) -> DailyLog:
+        """Construit le log d'un jour.
+
+        Args:
+            log_date: Jour demandé.
+
+        Returns:
+            La vue du jour (elle peut être vide).
+
+        Raises:
+            InvalidDateError: Si `log_date` n'est pas une date.
+        """
+        day = validate_date(log_date)
+        entries = [e for e in self.entries.values() if e.log_date == day]
+        return DailyLog(day, sorted(entries, key=_sort_key))
+
+    @_log_errors
+    def get_monthly_log(self, year: int, month: int) -> MonthlyLog:
+        """Construit le log d'un mois.
+
+        Args:
+            year: Année.
+            month: Mois, de 1 à 12.
+
+        Returns:
+            La vue du mois (elle peut être vide).
+
+        Raises:
+            InvalidDateError: Si l'année ou le mois est invalide.
+        """
+        _first_of_month(year, month)  # sert seulement à vérifier les valeurs
+        entries = [
+            e for e in self.entries.values()
+            if _year_month(e.log_date) == (year, month)
+        ]
+        return MonthlyLog(year, month, sorted(entries, key=_sort_key))
+
+    def get_future_log(self) -> FutureLog:
+        """Construit le Future Log.
+
+        Returns:
+            Les entrées des mois situés après le mois courant, regroupées
+            par mois.
+        """
+        current_month = _year_month(self.today)
+        months: dict[tuple[int, int], list[Entry]] = {}
+        for entry in sorted(self.entries.values(), key=_sort_key):
+            month = _year_month(entry.log_date)
+            if month > current_month:
+                if month not in months:
+                    months[month] = []
+                months[month].append(entry)
+        return FutureLog(months)
