@@ -17,6 +17,7 @@ from bujo.exceptions import (
     EmptyNameError,
     EntryNotFoundError,
     InvalidDateError,
+    InvalidStateTransitionError,
 )
 from bujo.journal import (
     Collection,
@@ -236,9 +237,11 @@ def test_get_entry_unknown_id(journal):
 
 
 def test_get_pending_tasks_only_todo_sorted_by_date(journal):
-    """Les tâches sont retournées dans l'ordre des dates, sans notes ni événements."""
+    """Seules les tâches TODO sont retournées, dans l'ordre des dates."""
     later = journal.add_task("plus tard", log_date=date(2026, 12, 5))
     first = journal.add_task("d'abord", log_date=date(2026, 12, 2))
+    done = journal.add_task("fini")
+    journal.complete_task(done.entry_id)
     journal.add_note("une note")
     journal.add_event("un événement", TODAY)
     assert journal.get_pending_tasks() == [first, later]
@@ -264,3 +267,62 @@ def test_find_by_name_ignores_case(journal):
     journal.add_task("Courses du soir")
     assert journal.find_by_name("  COURSES ") == [task, note]
     assert journal.find_by_name("absent") == []
+
+
+# ======================================================================
+# Cycle de vie et suppression
+# ======================================================================
+
+
+def test_complete_task(journal):
+    """complete_task passe la tâche à DONE."""
+    task = journal.add_task("x")
+    assert journal.complete_task(task.entry_id) is task
+    assert task.status == TaskStatus.DONE
+
+
+def test_abandon_task(journal):
+    """abandon_task passe la tâche à ABANDONED."""
+    task = journal.add_task("x")
+    assert journal.abandon_task(task.entry_id) is task
+    assert task.status == TaskStatus.ABANDONED
+
+
+def test_final_states_cannot_change(journal):
+    """Une tâche terminée ne peut ni être terminée à nouveau ni abandonnée."""
+    task = journal.add_task("x")
+    journal.complete_task(task.entry_id)
+    with pytest.raises(InvalidStateTransitionError):
+        journal.complete_task(task.entry_id)
+    with pytest.raises(InvalidStateTransitionError):
+        journal.abandon_task(task.entry_id)
+
+
+def test_task_actions_refused_on_note_and_event(journal):
+    """Terminer ou abandonner une note ou un événement est interdit."""
+    note = journal.add_note("n")
+    event = journal.add_event("e", TODAY)
+    for entry in (note, event):
+        with pytest.raises(InvalidStateTransitionError):
+            journal.complete_task(entry.entry_id)
+        with pytest.raises(InvalidStateTransitionError):
+            journal.abandon_task(entry.entry_id)
+
+
+def test_unknown_id_in_lifecycle_methods(journal):
+    """Terminer, abandonner ou supprimer un identifiant inconnu est une erreur."""
+    with pytest.raises(EntryNotFoundError):
+        journal.complete_task("inconnu")
+    with pytest.raises(EntryNotFoundError):
+        journal.abandon_task("inconnu")
+    with pytest.raises(EntryNotFoundError):
+        journal.delete_entry("inconnu")
+
+
+def test_delete_entry(journal):
+    """Après suppression, l'entrée n'existe plus."""
+    task = journal.add_task("x")
+    journal.delete_entry(task.entry_id)
+    assert task.entry_id not in journal.entries
+    with pytest.raises(EntryNotFoundError):
+        journal.get_entry(task.entry_id)
