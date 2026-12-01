@@ -24,6 +24,23 @@ jobs:
       - name: Docstrings (pydocstyle)
         run: pydocstyle bujo tests examples
     
+  tests:
+    name: Tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Installer les dépendances
+        run: python -m pip install -r requirements.txt
+      - name: Tests unitaires et couverture (échec sous 90 %)
+        run: pytest --cov=bujo --cov-report=term-missing
+  
   docs:
     name: Génération de la documentation avec Sphinx
     runs-on: ubuntu-latest
