@@ -82,10 +82,10 @@ def test_actions_are_logged(bujo_logger: logging.Logger, tmp_path: Path) -> None
         journal.get_entry("inconnu")
     debug = "\n".join(_lines(tmp_path / "logs" / "debug.log"))
     errors = "\n".join(_lines(tmp_path / "logs" / "error.log"))
-    assert "Tâche ajoutée : Tracée" in debug
-    assert "Tâche terminée : Tracée" in debug
-    assert "abandonner une tâche" in errors
-    assert "Entrée introuvable" in errors
+    assert "Ajout task « Tracée »" in debug
+    assert "terminée." in debug
+    assert "Échec de abandon_task" in errors
+    assert "Échec de get_entry" in errors
 
 
 def test_corrupted_file_is_critical(bujo_logger: logging.Logger, tmp_path: Path) -> None:
