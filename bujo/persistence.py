@@ -23,7 +23,7 @@ from bujo.models import MONTHS, WEEKDAYS, Entry, Event, Signifier, Task, TaskSta
 
 
 logger = logging.getLogger(__name__)
-PathLike = str | os.Pathlike
+PathLike = str | os.PathLike
 
 # Taille maximale acceptée pour un fichier de sauvegarde (10 Mo)
 MAX_FILE_SIZE = 10 * 1024 * 1024    # 1 ko = 1024 octets, 1 Mo = 1024 ko
