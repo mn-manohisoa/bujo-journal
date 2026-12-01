@@ -39,6 +39,10 @@ from bujo.models import (
 logger = logging.getLogger(__name__)
 
 
+# Texte enregistré dans l'index pour chaque collection.
+COLLECTION_LOCATION = "collection"
+
+
 # ----------------------------------------------------------------------
 # Fonctions utilitaires
 # ----------------------------------------------------------------------
@@ -797,3 +801,160 @@ class Journal:
                     months[month] = []
                 months[month].append(entry)
         return FutureLog(months)
+
+    # --- Collections ---------------------------------------------------
+
+    @_log_errors
+    def create_collection(self, name: str, description: str = "") -> Collection:
+        """Crée une collection et l'inscrit dans l'index.
+
+        Args:
+            name: Nom de la collection.
+            description: Description facultative.
+
+        Returns:
+            La collection créée.
+
+        Raises:
+            EmptyNameError: Si le nom est vide.
+            CollectionError: Si le nom est déjà pris.
+        """
+        collection = Collection(name, description)
+        if collection.name in self.collections:
+            raise CollectionError(f"La collection {collection.name!r} existe déjà.")
+        self.collections[collection.name] = collection
+        self.index.register(collection.name, COLLECTION_LOCATION)
+        logger.info("Collection « %s » créée.", collection.name)
+        return collection
+
+    @_log_errors
+    def add_to_collection(self, entry_id: str, name: str) -> None:
+        """Range une entrée dans une collection.
+
+        Une entrée appartient à une seule collection au maximum : si elle
+        en avait déjà une, elle est déplacée.
+
+        Args:
+            entry_id: Identifiant de l'entrée.
+            name: Nom de la collection.
+
+        Raises:
+            EntryNotFoundError: Si l'identifiant est inconnu.
+            CollectionError: Si la collection n'existe pas.
+        """
+        entry = self._lookup(entry_id)
+        self._check_collection(name)
+        entry.collection = name
+        logger.info("Entrée %s ajoutée à « %s ».", entry_id, name)
+
+    @_log_errors
+    def remove_from_collection(self, entry_id: str) -> None:
+        """Sort une entrée de sa collection (rien ne se passe si elle n'en a pas).
+
+        Args:
+            entry_id: Identifiant de l'entrée.
+
+        Raises:
+            EntryNotFoundError: Si l'identifiant est inconnu.
+        """
+        entry = self._lookup(entry_id)
+        entry.collection = None
+        logger.info("Entrée %s retirée de sa collection.", entry_id)
+
+    @_log_errors
+    def get_collection_entries(self, name: str) -> list[Entry]:
+        """Retourne les entrées d'une collection.
+
+        Args:
+            name: Nom de la collection.
+
+        Returns:
+            Les entrées, triées par date puis par création.
+
+        Raises:
+            CollectionError: Si la collection n'existe pas.
+        """
+        self._check_collection(name)
+        entries = [e for e in self.entries.values() if e.collection == name]
+        return sorted(entries, key=_sort_key)
+
+    @_log_errors
+    def delete_collection(self, name: str) -> None:
+        """Supprime une collection. Ses entrées sont conservées.
+
+        Args:
+            name: Nom de la collection.
+
+        Raises:
+            CollectionError: Si la collection n'existe pas.
+        """
+        self._check_collection(name)
+        for entry in self.entries.values():
+            if entry.collection == name:
+                entry.collection = None
+        del self.collections[name]
+        self.index.unregister(name)
+        logger.info("Collection « %s » supprimée.", name)
+
+    # --- Recherche -----------------------------------------------------
+
+    @_log_errors
+    def search(
+        self,
+        query: str | None = None,
+        entry_type: EntryType | None = None,
+        status: TaskStatus | None = None,
+        signifier: Signifier | None = None,
+        start_date: date | None = None,
+        end_date: date | None = None,
+    ) -> list[Entry]:
+        """Recherche des entrées. Les filtres se combinent (ET logique).
+
+        Args:
+            query: Texte cherché dans le nom et la description, sans tenir
+                compte de la casse.
+            entry_type: Type d'entrée voulu.
+            status: État de tâche voulu. Ce filtre ne concerne que les
+                tâches : quand il est donné, les événements et les notes
+                n'apparaissent pas dans les résultats.
+            signifier: Signifiant voulu.
+            start_date: Premier jour inclus.
+            end_date: Dernier jour inclus.
+
+        Returns:
+            Les entrées trouvées, triées par `log_date` puis `created_at`.
+
+        Raises:
+            InvalidDateError: Si une date est invalide ou si `start_date`
+                est après `end_date`.
+        """
+        if start_date is not None:
+            start_date = validate_date(start_date)
+        if end_date is not None:
+            end_date = validate_date(end_date)
+        if start_date is not None and end_date is not None:
+            if start_date > end_date:
+                raise InvalidDateError(
+                    f"Le début {start_date} est après la fin {end_date}."
+                )
+
+        results = []
+        for entry in self.entries.values():
+            # Pour chaque filtre donné, on écarte l'entrée qui ne convient pas.
+            if query is not None and query.strip():
+                text = f"{entry.name} {entry.description}".casefold()
+                if query.strip().casefold() not in text:
+                    continue
+            if entry_type is not None and entry.entry_type != entry_type:
+                continue
+            if status is not None:
+                if not isinstance(entry, Task) or entry.status != status:
+                    continue
+            if signifier is not None and entry.signifier != signifier:
+                continue
+            if start_date is not None and entry.log_date < start_date:
+                continue
+            if end_date is not None and entry.log_date > end_date:
+                continue
+            results.append(entry)
+        return sorted(results, key=_sort_key)
