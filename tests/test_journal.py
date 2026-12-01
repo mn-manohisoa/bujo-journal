@@ -525,3 +525,73 @@ def test_migrate_month_invalid_month(journal):
         journal.migrate_month(2026, 0)
     with pytest.raises(InvalidDateError):
         journal.migrate_month(2026, 13)
+
+
+# ======================================================================
+# Vues construites par le journal
+# ======================================================================
+
+
+def test_get_daily_log(journal):
+    """Le DailyLog contient les entrées du jour, événements compris."""
+    task = journal.add_task("t")
+    event = journal.add_event("e", TODAY)
+    journal.add_task("demain", log_date=date(2026, 12, 2))
+    log = journal.get_daily_log(TODAY)
+    assert log.log_date == TODAY
+    assert len(log.entries) == 2
+    assert task in log.entries
+    assert event in log.entries
+
+
+def test_get_daily_log_of_empty_day(journal):
+    """Un jour sans entrée donne un log vide."""
+    assert journal.get_daily_log(date(2030, 1, 1)).entries == []
+
+
+def test_get_daily_log_invalid_date(journal):
+    """Une date invalide est refusée."""
+    with pytest.raises(InvalidDateError):
+        journal.get_daily_log("lundi")
+
+
+def test_get_monthly_log(journal):
+    """Le MonthlyLog ne contient que les entrées du mois demandé."""
+    first = journal.add_task("a", log_date=date(2026, 12, 3))
+    second = journal.add_note("b", log_date=date(2026, 12, 25))
+    journal.add_task("janvier", log_date=date(2027, 1, 3))
+    log = journal.get_monthly_log(2026, 12)
+    assert log.year == 2026
+    assert log.month == 12
+    assert log.entries == [first, second]
+    assert journal.get_monthly_log(2020, 1).entries == []
+
+
+def test_get_monthly_log_invalid_month(journal):
+    """Un mois invalide est refusé."""
+    with pytest.raises(InvalidDateError):
+        journal.get_monthly_log(2026, 0)
+    with pytest.raises(InvalidDateError):
+        journal.get_monthly_log(2026, 13)
+
+
+def test_get_future_log(journal):
+    """Le FutureLog regroupe les entrées des mois après le mois courant."""
+    journal.add_task("mois courant", log_date=date(2026, 12, 31))
+    journal.add_task("passé", log_date=date(2026, 11, 30))
+    february = journal.add_note("février", log_date=date(2027, 2, 14))
+    january_event = journal.add_event("conférence", date(2027, 1, 10))
+    to_plan = journal.add_task("à planifier")
+    planned = journal.schedule_task_to_future(to_plan.entry_id, 2027, 1)
+
+    log = journal.get_future_log()
+
+    assert log.get_months() == [(2027, 1), (2027, 2)]
+    assert log.get_entries_for_month(2027, 1) == [planned, january_event]
+    assert log.get_entries_for_month(2027, 2) == [february]
+
+
+def test_get_future_log_empty(journal):
+    """Sans entrée future, le FutureLog est vide."""
+    journal.add_task("x")
+    assert journal.get_future_log().get_months() == []
