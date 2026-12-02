@@ -1,0 +1,28 @@
+
+# Permet d'exclure les fichiers inutiles ou temporaires lors du "docker build"
+# afin d'accélérer la construction et d'alléger l'image finale.
+
+# --- Contrôle de version et CI/CD GitHub ---
+# L'historique Git et les workflows GitHub Actions ne sont pas nécessaires
+.git
+.github
+
+# --- Caches et fichiers compilés Python ---
+# Évite de copier le bytecode compilé sur la machine hôte (qui peut différer
+# de l'architecture ou de la version Python du conteneur).
+__pycache__
+*.pyc
+
+# --- Caches de tests et rapports de couverture ---
+# Les résultats locaux de pytest et coverage seront régénérés à neuf dans le conteneur.
+.pytest_cache
+.coverage
+htmlcov
+
+# --- Documentation générée ---
+# Les fichiers HTML générés localement par Sphinx sont lourds et inutiles à l'exécution.
+docs/_build
+
+# --- Environnements virtuels locaux ---
+.venv
+venv
