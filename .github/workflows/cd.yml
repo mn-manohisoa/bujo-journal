@@ -1,6 +1,3 @@
-# Déploiement continu : exécuté uniquement lors du push d'un tag de version (v*).
-# Vérifie les tests, la cohérence entre le tag Git et __version__, construit le
-# package (sdist et wheel), puis le publie sur TestPyPI puis sur PyPI.
 name: CD - Publication PyPI
 
 on:
@@ -43,6 +40,17 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Vérification de la correspondance entre le tag Git et __version__
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION=$(python -c "import bujo; print(bujo.__version__)")
+          echo "Tag Git (sans 'v') : $TAG_VERSION"
+          echo "Version du code    : $PKG_VERSION"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::Le tag ($TAG_VERSION) diffère de __version__ ($PKG_VERSION)."
+            exit 1
+          fi
+
       - name: Installation de build et twine
         run: python -m pip install --upgrade pip build twine
 
@@ -57,4 +65,3 @@ jobs:
         with:
           name: python-package-distributions
           path: dist/
-
