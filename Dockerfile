@@ -6,7 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
 # Répertoire de travail dans le conteneur
-WORKDIR /app
+WORKDIR /workspace
 
 # Installation des dépendances (pour pouvoir exécuter les tests et la démo)
 COPY requirements.txt .
@@ -14,6 +14,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copie du code source, des tests et la démo
 COPY bujo/ ./bujo/
+COPY app/ ./app/
 COPY tests/ ./tests/
 COPY examples/ ./examples/
 COPY .flake8 .pydocstyle ./
@@ -21,5 +22,8 @@ COPY .flake8 .pydocstyle ./
 # Création du dossier logs pour la démonstration
 RUN mkdir -p logs
 
-# Commande par défaut : exécute la suite de tests puis le script de démonstration
-CMD ["sh", "-c", "pytest && python -m examples.demo"]
+# Exposition du port par défaut de Streamlit
+EXPOSE 8501
+
+# Commande par défaut : lance l'interface graphique Streamlit accessible depuis l'hôte
+CMD ["streamlit", "run", "app/streamlit_app.py", "--server.address=0.0.0.0", "--server.port=8501"]
