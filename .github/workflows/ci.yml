@@ -20,9 +20,9 @@ jobs:
       - name: Installer les outils
         run: python -m pip install -r requirements.txt
       - name: PEP 8 (flake8)
-        run: flake8 bujo tests examples
+        run: flake8 bujo app tests examples
       - name: Docstrings (pydocstyle)
-        run: pydocstyle bujo tests examples
+        run: pydocstyle bujo app tests examples
     
   tests:
     name: Tests (Python ${{ matrix.python-version }})
