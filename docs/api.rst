@@ -13,3 +13,4 @@ Documentation générée automatiquement à partir des docstrings du paquet
    api/persistence
    api/display
    api/logger
+   api/security
