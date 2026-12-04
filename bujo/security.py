@@ -239,3 +239,122 @@ def load_encrypted_journal(
     return Journal.from_dict(data)
 
 
+# ----------------------------------------------------------------------
+# Gestionnaire multi-utilisateurs
+# ----------------------------------------------------------------------
+
+
+class UserStore:
+    """Gestionnaire multi-utilisateurs associant chaque profil à son journal chiffré.
+
+    Conserve un registre ``users.json`` contenant uniquement l'identifiant,
+    le sel, l'empreinte PBKDF2 et le nom du fichier chiffré de chaque
+    utilisateur (jamais les mots de passe en clair).
+
+    Attributes:
+        base_dir: Répertoire racine où sont stockés le registre et les journaux.
+        users_file: Chemin complet vers le fichier registre ``users.json``.
+    """
+
+    def __init__(self, base_dir: Path | str) -> None:
+        """Initialise le répertoire multi-utilisateurs.
+
+        Args:
+            base_dir: Dossier contenant ``users.json`` et les journaux chiffrés.
+        """
+        self.base_dir: Path = Path(base_dir)
+        self.users_file: Path = self.base_dir / "users.json"
+
+    def _load_registry(self) -> dict[str, dict[str, str]]:
+        """Charge le registre des utilisateurs depuis le disque.
+
+        Returns:
+            Un dictionnaire associant chaque identifiant utilisateur à ses
+            métadonnées (``salt``, ``password_hash``, ``journal_file``).
+
+        Raises:
+            PersistenceError: Si le fichier ``users.json`` est illisible ou corrompu.
+        """
+        if not self.users_file.exists():
+            return {}
+        try:
+            return json.loads(self.users_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as error:
+            raise PersistenceError(f"Registre utilisateurs illisible : {error}") from error
+
+    def _save_registry(self, registry: dict[str, dict[str, str]]) -> None:
+        """Enregistre le registre des utilisateurs sur le disque.
+
+        Args:
+            registry: Dictionnaire complet des profils utilisateurs à écrire.
+
+        Raises:
+            PersistenceError: Si l'écriture sur disque échoue.
+        """
+        try:
+            self.base_dir.mkdir(parents=True, exist_ok=True)
+            self.users_file.write_text(json.dumps(registry, indent=2), encoding="utf-8")
+        except OSError as error:
+            raise PersistenceError(f"Impossible d'écrire users.json : {error}") from error
+
+    def register_user(self, username: str, password: str, journal_name: str = "") -> Journal:
+        """Crée un nouvel utilisateur et son journal chiffré initial.
+
+        Args:
+            username: Identifiant unique de l'utilisateur.
+            password: Mot de passe choisi.
+            journal_name: Titre du journal (par défaut ``"Journal de <username>"``).
+
+        Returns:
+            Le nouveau ``Journal`` créé et sauvegardé.
+
+        Raises:
+            EmptyNameError: Si le nom d'utilisateur est vide.
+            AuthenticationError: Si l'utilisateur existe déjà ou si le mot
+                de passe est vide.
+        """
+        clean_user = validate_name(username)
+        registry = self._load_registry()
+        if clean_user in registry:
+            raise AuthenticationError(f"L'utilisateur {clean_user!r} existe déjà.")
+
+        salt_hex, pwd_hash = hash_password(password)
+        filename = f"{clean_user}.bujo.enc"
+        journal = Journal(journal_name or f"Journal de {clean_user}")
+        save_encrypted_journal(journal, self.base_dir / filename, password, username=clean_user)
+
+        registry[clean_user] = {
+            "salt": salt_hex,
+            "password_hash": pwd_hash,
+            "journal_file": filename,
+        }
+        self._save_registry(registry)
+        logger.info("Nouvel utilisateur enregistré : « %s ».", clean_user)
+        return journal
+
+    def authenticate(self, username: str, password: str) -> Journal:
+        """Authentifie un utilisateur et charge son journal chiffré.
+
+        Args:
+            username: Identifiant de l'utilisateur.
+            password: Mot de passe saisi.
+
+        Returns:
+            Le ``Journal`` déchiffré de l'utilisateur.
+
+        Raises:
+            EmptyNameError: Si le nom d'utilisateur est vide.
+            AuthenticationError: Si l'utilisateur est inconnu ou le mot de
+                passe invalide.
+        """
+        clean_user = validate_name(username)
+        registry = self._load_registry()
+        profile = registry.get(clean_user)
+        if profile is None or not verify_password(
+            password, profile["salt"], profile["password_hash"]
+        ):
+            logger.error("Tentative de connexion échouée pour « %s ».", clean_user)
+            raise AuthenticationError("Identifiant ou mot de passe incorrect.")
+
+        journal_path = self.base_dir / profile["journal_file"]
+        return load_encrypted_journal(journal_path, password, expected_username=clean_user)
