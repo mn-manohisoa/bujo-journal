@@ -1,13 +1,17 @@
 """Tests unitaires pour l'authentification multi-utilisateurs et le chiffrement."""
 
+import base64
+import os
 from pathlib import Path
 
 import pytest
+from cryptography.fernet import Fernet
 
 from bujo.exceptions import AuthenticationError, EmptyNameError, PersistenceError
 from bujo.journal import Journal
 from bujo.security import (
     UserStore,
+    _derive_key_bytes,
     hash_password,
     load_encrypted_journal,
     save_encrypted_journal,
@@ -33,7 +37,7 @@ def test_hash_password_empty_raises() -> None:
 
 def test_save_and_load_encrypted_journal(tmp_path: Path) -> None:
     """Vérifie le chiffrement Fernet et le déchiffrement complet d'un journal."""
-    journal = Journal("Journal Secret")
+    journal = Journal(title="Journal Secret")
     task = journal.add_task("Préparer la soutenance")
     target = tmp_path / "alice.bujo.enc"
 
@@ -42,13 +46,13 @@ def test_save_and_load_encrypted_journal(tmp_path: Path) -> None:
     assert "Préparer la soutenance" not in raw_content
 
     loaded = load_encrypted_journal(target, "MotDePasseFort!", expected_username="alice")
-    assert loaded.name == "Journal Secret"
+    assert loaded.title == "Journal Secret"
     assert loaded.get_entry(task.entry_id).name == "Préparer la soutenance"
 
 
 def test_load_encrypted_journal_errors(tmp_path: Path) -> None:
     """Vérifie les erreurs de mot de passe, utilisateur, altération ou fichier absent."""
-    journal = Journal("Test")
+    journal = Journal(title="Test")
     target = tmp_path / "bob.bujo.enc"
     save_encrypted_journal(journal, target, "BonMdp", username="bob")
 
@@ -71,10 +75,22 @@ def test_load_encrypted_journal_errors(tmp_path: Path) -> None:
     with pytest.raises(PersistenceError):
         load_encrypted_journal(bad_struct, "BonMdp")
 
+    # Cas d'un jeton Fernet valide mais contenant un JSON interne corrompu
+    salt = os.urandom(16)
+    key = base64.urlsafe_b64encode(_derive_key_bytes("BonMdp", salt))
+    bad_inner = Fernet(key).encrypt(b"{json_interne_invalide").decode("ascii")
+    corrupted_inner = tmp_path / "inner_corrompu.enc"
+    corrupted_inner.write_text(
+        f'{{"username": "bob", "salt": "{salt.hex()}", "ciphertext": "{bad_inner}"}}',
+        encoding="utf-8",
+    )
+    with pytest.raises(PersistenceError):
+        load_encrypted_journal(corrupted_inner, "BonMdp")
+
 
 def test_save_encrypted_journal_os_error(tmp_path: Path) -> None:
     """Vérifie la levée de PersistenceError si le chemin cible est un dossier."""
-    journal = Journal("Test")
+    journal = Journal(title="Test")
     with pytest.raises(PersistenceError):
         save_encrypted_journal(journal, tmp_path, "BonMdp", username="bob")
 
@@ -90,7 +106,7 @@ def test_user_store_multi_users(tmp_path: Path) -> None:
     )
 
     bob_journal = store.register_user("bob", "PassBob2", journal_name="Carnet de Bob")
-    assert bob_journal.name == "Carnet de Bob"
+    assert bob_journal.title == "Carnet de Bob"
 
     with pytest.raises(AuthenticationError):
         store.register_user("alice", "AutrePass")
@@ -108,11 +124,17 @@ def test_user_store_multi_users(tmp_path: Path) -> None:
     assert restored_alice.get_entry(t_alice.entry_id).name == "Tâche privée d'Alice"
 
 
-def test_user_store_corrupted_registry(tmp_path: Path) -> None:
-    """Vérifie la gestion d'un fichier users.json corrompu."""
+def test_user_store_registry_errors(tmp_path: Path) -> None:
+    """Vérifie la gestion d'un fichier users.json corrompu ou non accessible."""
     store = UserStore(tmp_path / "broken")
     store.base_dir.mkdir(parents=True)
     store.users_file.write_text("{json_casse", encoding="utf-8")
 
     with pytest.raises(PersistenceError):
         store.authenticate("alice", "Pass123")
+
+    # Cas où users.json est un dossier (provoque OSError à l'écriture du registre)
+    unwritable_store = UserStore(tmp_path / "unwritable")
+    unwritable_store.users_file.mkdir(parents=True)
+    with pytest.raises(PersistenceError):
+        unwritable_store.register_user("charlie", "PassCharlie1")
