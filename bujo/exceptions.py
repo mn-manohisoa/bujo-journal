@@ -78,3 +78,13 @@ class PersistenceError(BujoError):
     ``from_dict`` (nom vide compris), les types d'entrée inconnus et les
     identifiants invalides.
     """
+
+
+class AuthenticationError(BujoError):
+    """Levée lorsque l'identifiant, le mot de passe ou le déchiffrement échoue.
+
+    Couvre les cas suivants : un identifiant utilisateur inexistant ou déjà
+    enregistré, un mot de passe vide ou incorrect, une tentative d'ouverture
+    d'un fichier chiffré appartenant à un autre utilisateur, ou un jeton de
+    chiffrement altéré.
+    """

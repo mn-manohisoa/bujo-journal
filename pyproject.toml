@@ -32,8 +32,10 @@ classifiers = [
     "Topic :: Office/Business :: Scheduling",
     "Typing :: Typed",
 ]
-# Aucune dépendance externe requise à l'exécution (bibliothèque standard uniquement)
-dependencies = []
+# Dépendance requise à l'exécution pour le chiffrement symétrique (Fernet)
+dependencies = [
+    "cryptography>=42.0",
+]
 
 # Dépendances optionnelles (interface graphique et développement)
 [project.optional-dependencies]
