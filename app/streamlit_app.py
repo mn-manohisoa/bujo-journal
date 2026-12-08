@@ -236,6 +236,95 @@ div[class*="st-key-card-note"] { --bujo-accent: #a855f7; }
 }
 """
 
+#: Clé de session de l'interrupteur « Mode nuit ».
+DARK_MODE_KEY: str = "dark-mode"
+
+#: Feuille de style ajoutée en mode nuit, par-dessus le thème clair de
+#: Streamlit. Les couleurs reprennent celles du thème sombre de Streamlit.
+DARK_STYLE: str = """
+/* Mode nuit */
+.stApp, [data-testid="stHeader"] {
+    color-scheme: dark;
+    color: #fafafa;
+    background-color: #0e1117;
+}
+[data-testid="stSidebar"] { background-color: #161a23; }
+.stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp p, .stApp li,
+.stApp label, .stApp summary, [data-testid="stWidgetLabel"],
+[data-testid="stMetricLabel"], [data-testid="stMetricValue"],
+[data-testid="stMarkdownContainer"], [data-testid="stHeader"] button,
+[data-testid="stSidebar"] button[kind="headerNoPadding"],
+[data-testid="stExpandSidebarButton"] {
+    color: #fafafa;
+}
+[data-testid="stCaptionContainer"] { color: #a3a8b8; }
+
+[data-baseweb="input"], [data-baseweb="base-input"],
+[data-baseweb="textarea"], [data-baseweb="select"] > div,
+.stApp input, .stApp textarea {
+    color: #fafafa !important;
+    background-color: #262730 !important;
+    border-color: #3a3f4b !important;
+}
+[data-testid="stNumberInputContainer"] button {
+    color: #fafafa;
+    background-color: #262730;
+}
+
+.stApp button[kind^="secondary"], [data-testid="stPopover"] button {
+    color: #fafafa;
+    border-color: #3a3f4b;
+    background-color: #262730;
+}
+.stApp button[kind^="secondary"]:hover,
+[data-testid="stPopover"] button:hover {
+    color: #a5b4fc;
+    border-color: #6366f1;
+}
+.stApp button[kind="tertiary"] { color: #fafafa; }
+
+[data-baseweb="tab"] { color: #fafafa; }
+[data-baseweb="tab-border"] { background-color: #3a3f4b; }
+.stApp hr { border-color: #3a3f4b; }
+
+[data-testid="stVerticalBlockBorderWrapper"], [data-testid="stForm"],
+[data-testid="stExpander"] details {
+    border-color: #3a3f4b !important;
+}
+div[class*="st-key-card-"] {
+    border-top-color: #3a3f4b !important;
+    border-right-color: #3a3f4b !important;
+    border-bottom-color: #3a3f4b !important;
+}
+div[class*="st-key-card-"]:hover { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); }
+
+[data-baseweb="popover"], [data-baseweb="popover"] > div,
+[data-baseweb="popover"] ul, [data-baseweb="popover"] li,
+[data-baseweb="tooltip"] div, [data-baseweb="calendar"],
+[data-baseweb="calendar"] div, [data-testid="stPopoverBody"],
+[data-testid="stToast"] {
+    color: #fafafa;
+    background-color: #262730;
+}
+[data-baseweb="calendar"] button, [data-baseweb="calendar"] svg {
+    color: #fafafa;
+    fill: #fafafa;
+}
+[data-baseweb="calendar"] [role="gridcell"]:not([aria-label])::after {
+    background-color: #262730;
+}
+[data-baseweb="popover"] li:hover { background-color: #3a3f4b; }
+[data-testid="stCode"] pre, .stApp code {
+    color: #fafafa;
+    background-color: #262730;
+}
+
+.bujo-priority { color: #f87171; }
+.bujo-idea { color: #fbbf24; }
+.bujo-time { color: #38bdf8; }
+.bujo-collection { color: #c084fc; }
+"""
+
 
 # ---------------------------------------------------------------------------
 # Session et sauvegarde
@@ -389,7 +478,7 @@ def register() -> None:
 def logout() -> None:
     """Ferme la session : journal, mot de passe et saisies sont oubliés."""
     for key in list(st.session_state):
-        if key != "logout":
+        if key not in ("logout", DARK_MODE_KEY):
             del st.session_state[key]
     set_message("success", "Vous êtes déconnecté.")
 
@@ -770,8 +859,15 @@ def text_version(text: str) -> None:
 # ---------------------------------------------------------------------------
 
 
+def theme_toggle() -> None:
+    """Interrupteur du mode nuit, conservé pendant toute la session."""
+    st.toggle(":material/dark_mode: Mode nuit", key=DARK_MODE_KEY)
+
+
 def login_page() -> None:
     """Page d'accueil : connexion ou création d'un compte."""
+    with st.container(horizontal=True, horizontal_alignment="right"):
+        theme_toggle()
     st.markdown(
         '<div class="bujo-auth"><div class="bujo-logo">📓</div>'
         '<div class="bujo-title">Bullet Journal</div>'
@@ -850,6 +946,7 @@ def sidebar() -> None:
             width="stretch",
             on_click=logout,
         )
+        theme_toggle()
         st.divider()
         lines = format_legend().splitlines()
         rows = []
@@ -1023,7 +1120,10 @@ def collections_view() -> None:
 def main() -> None:
     """Construit la page : connexion, ou journal de l'utilisateur connecté."""
     st.set_page_config(page_title="Bullet Journal", page_icon="📓")
-    st.markdown(f"<style>{STYLE}</style>", unsafe_allow_html=True)
+    style = STYLE
+    if st.session_state.get(DARK_MODE_KEY, False):
+        style += DARK_STYLE
+    st.markdown(f"<style>{style}</style>", unsafe_allow_html=True)
     if not is_logged_in():
         login_page()
         return

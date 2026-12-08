@@ -5,6 +5,13 @@ Toutes les évolutions notables du projet sont consignées ici.
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [1.0.1] - 2026-12-08
+
+### Ajouté
+
+- Interface : interrupteur « Mode nuit » sur la page de connexion et
+  dans le volet latéral, conservé pendant toute la session.
+
 ## [1.0.0] - 2026-12-08
 
 Version de rendu du projet.
@@ -79,6 +86,7 @@ Première version assemblée, publiée sur TestPyPI.
   couverture minimum, construction de la documentation.
 - Configuration `pyproject.toml` pour la publication du paquet.
 
+[1.0.1]: https://github.com/mn-manohisoa/bujo-journal/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/mn-manohisoa/bujo-journal/compare/v0.1.1...v1.0.0
 [0.1.1]: https://github.com/mn-manohisoa/bujo-journal/releases/tag/v0.1.1
 [0.1.0]: https://test.pypi.org/project/bujo-journal-ing1/0.1.0/

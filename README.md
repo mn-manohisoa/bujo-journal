@@ -230,7 +230,9 @@ $env:BUJO_DATA_DIR = ".\donnees"
 streamlit run app/streamlit_app.py
 ```
 
-Le thème (couleur principale, statistiques désactivées) se règle dans
+L'interrupteur **Mode nuit** (page de connexion et volet latéral) passe
+l'interface en thème sombre pour toute la session. Le thème clair
+(couleur principale, statistiques désactivées) se règle dans
 `.streamlit/config.toml`.
 
 ## Démonstration et fichiers de log
