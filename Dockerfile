@@ -15,12 +15,17 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copie du code source, des tests et la démo
 COPY bujo/ ./bujo/
 COPY app/ ./app/
+COPY .streamlit/ ./.streamlit/
 COPY tests/ ./tests/
 COPY examples/ ./examples/
 COPY .flake8 .pydocstyle ./
 
 # Création du dossier logs pour la démonstration
 RUN mkdir -p logs
+
+# Dossier des comptes et des journaux chiffrés (à monter en volume)
+ENV BUJO_DATA_DIR=/data
+VOLUME ["/data"]
 
 # Exposition du port par défaut de Streamlit
 EXPOSE 8501

@@ -1,0 +1,14 @@
+# Configuration de l'interface Streamlit (lue quand l'appli est lancée
+# depuis la racine du dépôt : streamlit run app/streamlit_app.py).
+
+[theme]
+# Couleur principale : boutons, onglet actif, champs sélectionnés.
+primaryColor = "#6366f1"
+
+[browser]
+# Pas de statistiques d'usage envoyées à Streamlit.
+gatherUsageStats = false
+
+[client]
+# Menu réduit : pas de bouton « Deploy ».
+toolbarMode = "minimal"
