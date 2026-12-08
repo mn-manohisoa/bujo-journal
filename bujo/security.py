@@ -8,17 +8,12 @@ passe : elle n'est jamais enregistrée sur disque.
 Example:
     Enregistrement d'un utilisateur et rechargement de son journal chiffré::
 
-        from bujo.security import UserStore, save_encrypted_journal
+        from bujo.security import UserStore
 
         store = UserStore("./donnees_utilisateurs")
         journal = store.register_user("alice", "MotDePasseFort!")
         journal.add_task("Préparer la soutenance")
-        save_encrypted_journal(
-            journal,
-            "./donnees_utilisateurs/alice.bujo.enc",
-            "MotDePasseFort!",
-            username="alice",
-        )
+        store.save_user_journal("alice", "MotDePasseFort!", journal)
         restored = store.authenticate("alice", "MotDePasseFort!")
 """
 
@@ -30,6 +25,7 @@ import hmac
 import json
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +40,40 @@ logger = logging.getLogger(__name__)
 # Paramètres cryptographiques (recommandations OWASP pour PBKDF2-HMAC-SHA256).
 _PBKDF2_ITERATIONS = 600_000
 _SALT_SIZE = 16
+
+#: Longueur minimale d'un mot de passe lors de la création d'un compte.
+MIN_PASSWORD_LENGTH = 8
+
+# L'identifiant sert aussi de nom de fichier : seuls des caractères sans
+# danger sont acceptés (pas de « / », de « .. » ni d'accents).
+_USERNAME_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,32}")
+
+
+def validate_username(username: str) -> str:
+    """Nettoie et contrôle un identifiant d'utilisateur.
+
+    L'identifiant donne son nom au fichier du journal chiffré : il ne doit
+    donc pas permettre d'écrire en dehors du dossier des utilisateurs.
+
+    Args:
+        username: Identifiant saisi.
+
+    Returns:
+        L'identifiant sans espaces en début et fin.
+
+    Raises:
+        EmptyNameError: Si l'identifiant est vide.
+        AuthenticationError: S'il contient autre chose que des lettres non
+            accentuées, des chiffres, « - » ou « _ », ou s'il dépasse
+            32 caractères.
+    """
+    clean_user = validate_name(username)
+    if not _USERNAME_PATTERN.fullmatch(clean_user):
+        raise AuthenticationError(
+            "L'identifiant ne peut contenir que des lettres sans accent, des "
+            "chiffres, « - » et « _ » (32 caractères au plus)."
+        )
+    return clean_user
 
 
 # ----------------------------------------------------------------------
@@ -310,10 +340,15 @@ class UserStore:
 
         Raises:
             EmptyNameError: Si le nom d'utilisateur est vide.
-            AuthenticationError: Si l'utilisateur existe déjà ou si le mot
-                de passe est vide.
+            AuthenticationError: Si l'identifiant est invalide ou déjà pris,
+                ou si le mot de passe fait moins de ``MIN_PASSWORD_LENGTH``
+                caractères.
         """
-        clean_user = validate_name(username)
+        clean_user = validate_username(username)
+        if not isinstance(password, str) or len(password) < MIN_PASSWORD_LENGTH:
+            raise AuthenticationError(
+                f"Le mot de passe doit contenir au moins {MIN_PASSWORD_LENGTH} caractères."
+            )
         registry = self._load_registry()
         if clean_user in registry:
             raise AuthenticationError(f"L'utilisateur {clean_user!r} existe déjà.")
@@ -346,6 +381,54 @@ class UserStore:
             EmptyNameError: Si le nom d'utilisateur est vide.
             AuthenticationError: Si l'utilisateur est inconnu ou le mot de
                 passe invalide.
+            PersistenceError: Si le registre ou le journal est illisible.
+        """
+        clean_user, profile = self._check_credentials(username, password)
+        return load_encrypted_journal(
+            self._journal_path(profile), password, expected_username=clean_user
+        )
+
+    def save_user_journal(self, username: str, password: str, journal: Journal) -> None:
+        """Chiffre et sauvegarde le journal d'un utilisateur inscrit.
+
+        Le mot de passe est vérifié avant l'écriture : un journal ne peut
+        donc jamais être chiffré avec un autre mot de passe que celui du
+        compte (il deviendrait illisible).
+
+        Args:
+            username: Identifiant de l'utilisateur.
+            password: Mot de passe du compte.
+            journal: Journal à sauvegarder.
+
+        Raises:
+            EmptyNameError: Si le nom d'utilisateur est vide.
+            AuthenticationError: Si l'utilisateur est inconnu ou le mot de
+                passe invalide.
+            PersistenceError: Si le registre est illisible ou si l'écriture
+                échoue.
+        """
+        clean_user, profile = self._check_credentials(username, password)
+        save_encrypted_journal(
+            journal, self._journal_path(profile), password, username=clean_user
+        )
+
+    def _check_credentials(
+        self, username: str, password: str
+    ) -> tuple[str, dict[str, str]]:
+        """Vérifie un couple identifiant / mot de passe.
+
+        Args:
+            username: Identifiant saisi.
+            password: Mot de passe saisi.
+
+        Returns:
+            L'identifiant nettoyé et le profil enregistré dans le registre.
+
+        Raises:
+            EmptyNameError: Si le nom d'utilisateur est vide.
+            AuthenticationError: Si l'identifiant est invalide ou inconnu, ou
+                si le mot de passe est incorrect.
+            PersistenceError: Si le registre est illisible.
         """
         clean_user = validate_name(username)
         registry = self._load_registry()
@@ -355,6 +438,22 @@ class UserStore:
         ):
             logger.error("Tentative de connexion échouée pour « %s ».", clean_user)
             raise AuthenticationError("Identifiant ou mot de passe incorrect.")
+        return clean_user, profile
 
-        journal_path = self.base_dir / profile["journal_file"]
-        return load_encrypted_journal(journal_path, password, expected_username=clean_user)
+    def _journal_path(self, profile: dict[str, str]) -> Path:
+        """Donne le chemin du journal chiffré d'un profil.
+
+        Args:
+            profile: Profil lu dans le registre.
+
+        Returns:
+            Le chemin du fichier, toujours situé dans ``base_dir``.
+
+        Raises:
+            PersistenceError: Si le nom de fichier enregistré sort du dossier
+                des utilisateurs (registre modifié à la main).
+        """
+        filename = profile.get("journal_file", "")
+        if filename in ("", ".", "..") or Path(filename).name != filename:
+            raise PersistenceError(f"Nom de fichier de journal invalide : {filename!r}.")
+        return self.base_dir / filename
