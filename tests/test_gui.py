@@ -230,6 +230,31 @@ def test_logout_forgets_session(data_dir: Path) -> None:
     assert "password" not in app.session_state
 
 
+def test_dark_mode_is_kept_for_the_session(data_dir: Path) -> None:
+    """Vérifie que le mode nuit reste actif après connexion et déconnexion.
+
+    Args:
+        data_dir: Dossier des comptes temporaire.
+    """
+    UserStore(data_dir).register_user("alice", PASSWORD)
+    app = start_app()
+    assert "/* Mode nuit */" not in page_text(app)
+
+    app.toggle(key="dark-mode").set_value(True).run()
+    assert "/* Mode nuit */" in page_text(app)
+
+    login(app, "alice", PASSWORD)
+    assert app.toggle(key="dark-mode").value
+    assert "/* Mode nuit */" in page_text(app)
+
+    app.button(key="logout").click().run()
+    assert tab_labels(app) == ["Se connecter", "Créer un compte"]
+    assert "/* Mode nuit */" in page_text(app)
+
+    app.toggle(key="dark-mode").set_value(False).run()
+    assert "/* Mode nuit */" not in page_text(app)
+
+
 # ---------------------------------------------------------------------------
 # Vue du jour
 # ---------------------------------------------------------------------------
