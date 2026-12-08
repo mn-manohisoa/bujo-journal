@@ -2,8 +2,10 @@ Bullet Journal (bujo)
 =====================
 
 ``bujo`` est le moteur Python d'un Bullet Journal : une bibliothèque de
-classes et de fonctions réutilisables, sans interface graphique, qui permet
-de tenir un journal selon la méthode du *rapid logging*.
+classes et de fonctions réutilisables qui permet de tenir un journal selon
+la méthode du *rapid logging*. Une interface graphique Streamlit, avec
+comptes utilisateurs et journaux chiffrés, est fournie à part dans
+``app/streamlit_app.py``.
 
 Fonctionnalités principales :
 
@@ -14,7 +16,11 @@ Fonctionnalités principales :
 - rangement des entrées par jour, par mois, dans le futur ou dans des
   collections ;
 - migration des tâches non terminées ;
-- sauvegarde et rechargement du journal en JSON, export Markdown.
+- recherche par texte, type, état, signifiant et période ;
+- sauvegarde et rechargement du journal en JSON, export Markdown ;
+- comptes multi-utilisateurs : mots de passe hachés (PBKDF2) et journaux
+  chiffrés (Fernet) ;
+- interface graphique : vues jour, mois et collections.
 
 .. toctree::
    :maxdepth: 2
@@ -22,6 +28,7 @@ Fonctionnalités principales :
 
    installation
    utilisation
+   interface
    api
 
 Index
