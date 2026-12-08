@@ -56,7 +56,9 @@ Actions possibles sur chaque tâche en attente :
 - la supprimer.
 
 Les cartes sont colorées selon le type d'entrée. Le volet latéral rappelle
-la légende des symboles. Chaque vue propose une « Version texte » produite
+la légende des symboles et propose l'interrupteur **Mode nuit**, aussi
+présent sur la page de connexion : il passe l'interface en thème sombre
+pour toute la session. Chaque vue propose une « Version texte » produite
 par :mod:`bujo.display`.
 
 Avec Docker
