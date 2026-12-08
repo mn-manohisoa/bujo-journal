@@ -1,0 +1,11 @@
+# Dépendances du projet.
+# La bibliothèque bujo dépend seulement de cryptography (chiffrement) ;
+# streamlit sert à l'interface graphique, le reste à tester, contrôler la
+# qualité et documenter.
+pytest>=8
+pytest-cov>=5
+flake8>=7
+pydocstyle>=6.3
+sphinx>=7
+streamlit>=1.50.0
+cryptography>=42.0

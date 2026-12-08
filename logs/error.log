@@ -1,0 +1,4 @@
+2026-12-01 17:19:04,624 | ERROR    | bujo.journal | Échec de complete_task : Transition interdite : done -> done.
+2026-12-01 17:19:04,624 | ERROR    | bujo.journal | Échec de get_entry : Aucune entrée d'identifiant 'identifiant-inconnu'.
+2026-12-01 17:19:04,624 | ERROR    | bujo.journal | Échec de add_task : Le nom ne peut pas être vide.
+2026-12-01 17:19:04,627 | CRITICAL | bujo.persistence | Journal corrompu (/tmp/tmpxcokr1qz/journal.json) : JSON invalide : Expecting property name enclosed in double quotes: line 1 column 3 (char 2)
