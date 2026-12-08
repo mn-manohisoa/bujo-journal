@@ -1,6 +1,7 @@
 """Tests unitaires pour l'authentification multi-utilisateurs et le chiffrement."""
 
 import base64
+import json
 import os
 from pathlib import Path
 
@@ -10,11 +11,13 @@ from cryptography.fernet import Fernet
 from bujo.exceptions import AuthenticationError, EmptyNameError, PersistenceError
 from bujo.journal import Journal
 from bujo.security import (
+    MIN_PASSWORD_LENGTH,
     UserStore,
     _derive_key_bytes,
     hash_password,
     load_encrypted_journal,
     save_encrypted_journal,
+    validate_username,
     verify_password,
 )
 
@@ -138,3 +141,62 @@ def test_user_store_registry_errors(tmp_path: Path) -> None:
     unwritable_store.users_file.mkdir(parents=True)
     with pytest.raises(PersistenceError):
         unwritable_store.register_user("charlie", "PassCharlie1")
+
+
+@pytest.mark.parametrize(
+    "username",
+    ["../dehors", "a/b", "a\b", "élodie", "avec espace", "a" * 33, ".."],
+)
+def test_register_rejects_unsafe_usernames(tmp_path: Path, username: str) -> None:
+    """Refuse un identifiant qui pourrait écrire hors du dossier des utilisateurs."""
+    store = UserStore(tmp_path / "store")
+    with pytest.raises(AuthenticationError):
+        store.register_user(username, "PassValide1")
+    assert not any(tmp_path.rglob("*.bujo.enc"))
+
+
+@pytest.mark.parametrize("username", ["alice", "Bob_2", "jean-paul", "a" * 32])
+def test_validate_username_accepts_simple_names(username: str) -> None:
+    """Accepte les identifiants simples, nettoyés de leurs espaces."""
+    assert validate_username(f"  {username} ") == username
+
+
+def test_register_rejects_short_password(tmp_path: Path) -> None:
+    """Refuse un mot de passe plus court que la longueur minimale."""
+    store = UserStore(tmp_path)
+    with pytest.raises(AuthenticationError):
+        store.register_user("alice", "a" * (MIN_PASSWORD_LENGTH - 1))
+    assert not store.users_file.exists()
+
+
+def test_save_user_journal_round_trip(tmp_path: Path) -> None:
+    """Sauvegarde le journal d'un compte puis le retrouve à la connexion."""
+    store = UserStore(tmp_path)
+    journal = store.register_user("alice", "PassAlice1")
+    task = journal.add_task("Réviser")
+    store.save_user_journal("alice", "PassAlice1", journal)
+
+    restored = store.authenticate("alice", "PassAlice1")
+    assert restored.get_entry(task.entry_id).name == "Réviser"
+
+
+def test_save_user_journal_checks_password(tmp_path: Path) -> None:
+    """Refuse de chiffrer un journal avec un autre mot de passe que le sien."""
+    store = UserStore(tmp_path)
+    journal = store.register_user("alice", "PassAlice1")
+    journal.add_task("Secret")
+    with pytest.raises(AuthenticationError):
+        store.save_user_journal("alice", "MauvaisPass", journal)
+    assert store.authenticate("alice", "PassAlice1").entries == {}
+
+
+def test_registry_with_unsafe_journal_file(tmp_path: Path) -> None:
+    """Refuse un registre modifié dont le fichier de journal sort du dossier."""
+    store = UserStore(tmp_path / "store")
+    store.register_user("alice", "PassAlice1")
+    registry = json.loads(store.users_file.read_text(encoding="utf-8"))
+    registry["alice"]["journal_file"] = "../vol.bujo.enc"
+    store.users_file.write_text(json.dumps(registry), encoding="utf-8")
+
+    with pytest.raises(PersistenceError):
+        store.authenticate("alice", "PassAlice1")

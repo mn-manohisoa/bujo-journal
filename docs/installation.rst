@@ -1,9 +1,21 @@
 Installation
 ============
 
-Prérequis : Python 3.10 ou plus. La bibliothèque n'a aucune dépendance
-d'exécution ; les outils de développement (tests, qualité, documentation)
-sont listés dans ``requirements.txt`` et ``environment.yml``.
+Prérequis : Python 3.10 ou plus. La seule dépendance d'exécution est
+``cryptography`` (chiffrement des journaux). L'interface graphique demande
+aussi ``streamlit``. Les outils de développement (tests, qualité,
+documentation) sont listés dans ``requirements.txt`` et
+``environment.yml``.
+
+Depuis PyPI
+-----------
+
+.. code-block:: bash
+
+   pip install bujo-journal-ing1          # bibliothèque seule
+   pip install "bujo-journal-ing1[gui]"   # avec l'interface Streamlit
+
+Le paquet s'importe sous le nom ``bujo``.
 
 Récupérer le projet
 -------------------
@@ -36,8 +48,8 @@ Vérifier l'installation
 .. code-block:: bash
 
    pytest
-   flake8 bujo tests examples
-   pydocstyle bujo
+   flake8 bujo app tests examples
+   pydocstyle bujo app tests examples
 
 Générer cette documentation
 ---------------------------

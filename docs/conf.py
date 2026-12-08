@@ -15,6 +15,8 @@ import sys
 ROOT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT_DIR))
 
+from bujo import __version__  # noqa: E402
+
 # -- Informations du projet -------------------------------------------------
 
 project = "Bullet Journal (bujo)"
@@ -22,7 +24,9 @@ author = (
     "Manohisoa MBELO NDRIAMANAMPY, Joseph KOUTO-MESSAN, Shems BOUDJEBINA"
 )
 copyright = f"2026, {author}"
-release = "0.1.0"
+# La version vient du paquet : elle ne peut pas être en retard sur le code.
+release = __version__
+version = ".".join(release.split(".")[:2])
 language = "fr"
 
 # -- Configuration générale -------------------------------------------------

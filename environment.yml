@@ -1,5 +1,5 @@
 # Environnement Anaconda du projet Bujo.
-# Créaion : conda env create -f environment.yml
+# Création     : conda env create -f environment.yml
 # Activation   : conda activate bujo
 
 name: bujo
@@ -17,3 +17,5 @@ dependencies:
       - sphinx>=7.0.0
       - build>=1.0.0
       - twine>=5.0.0
+      - cryptography>=42.0
+      - streamlit>=1.50.0
