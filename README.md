@@ -205,8 +205,9 @@ Le navigateur s'ouvre sur <http://localhost:8501>.
 1. **Créer un compte** (identifiant, mot de passe, nom du journal), ou
    **se connecter**.
 2. **Vue Jour** : ajouter des tâches, des événements et des notes, puis
-   terminer, abandonner, migrer, planifier ou supprimer une tâche. Le
-   bouton « Migrer au lendemain » déplace toutes les tâches en attente.
+   terminer, abandonner, migrer, planifier, modifier (crayon) ou supprimer
+   une entrée. Le bouton « Migrer au lendemain » déplace toutes les tâches
+   en attente.
 3. **Vue Mois** : les entrées du mois, regroupées par jour, et la migration
    au mois suivant.
 4. **Vue Collections** : créer des collections thématiques et y ranger des
