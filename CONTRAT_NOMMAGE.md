@@ -128,6 +128,7 @@ Données de référence :
 | Lecture | `get_entry(entry_id) -> Entry` (sinon `EntryNotFoundError`) ; `get_pending_tasks(log_date: date \| None = None) -> list[Task]` ; `find_by_name(name) -> list[Entry]` (facilité secondaire) |
 | Cycle de vie | `complete_task(entry_id) -> Task` ; `abandon_task(entry_id) -> Task` |
 | Suppression | `delete_entry(entry_id) -> None` |
+| Modification | `update_entry(entry_id, name, description="", signifier=Signifier.NONE, event_time=None) -> Entry` : remplace le nom, la description et le signifiant (et l'heure d'un événement) ; tout est vérifié avant la première modification ; l'identifiant, la date, la collection et l'état ne changent pas |
 | Migration | `migrate_task_to_day(entry_id, target_date) -> Task` ; `migrate_task_to_month(entry_id, target_year, target_month) -> Task` ; `schedule_task_to_future(entry_id, target_year, target_month) -> Task` ; `migrate_day(source, target=None) -> list[Task]` ; `migrate_month(year, month) -> list[Task]` |
 | Vues | `get_daily_log(log_date) -> DailyLog` ; `get_monthly_log(year, month) -> MonthlyLog` ; `get_future_log() -> FutureLog` |
 | Collections | `create_collection(name, description="") -> Collection` (nom déjà pris : `CollectionError`) ; `add_to_collection(entry_id, name) -> None` (collection inconnue : `CollectionError`) ; `remove_from_collection(entry_id) -> None` ; `get_collection_entries(name) -> list[Entry]` ; `delete_collection(name) -> None` (les entrées gardent leur existence, `collection` repasse à `None`) |
