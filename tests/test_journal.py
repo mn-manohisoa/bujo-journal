@@ -362,6 +362,118 @@ def test_delete_original_clears_link_of_copy(journal):
 
 
 # ======================================================================
+# Modification d'une entrée
+# ======================================================================
+
+
+def test_update_entry_changes_name_description_and_signifier(journal):
+    """update_entry remplace le nom, la description et le signifiant."""
+    task = journal.add_task("ancien", "vieux détail")
+    result = journal.update_entry(
+        task.entry_id, "  nouveau  ", "nouveau détail", Signifier.PRIORITY
+    )
+    assert result is task
+    assert task.name == "nouveau"  # espaces retirés
+    assert task.description == "nouveau détail"
+    assert task.signifier == Signifier.PRIORITY
+
+
+def test_update_entry_can_clear_description_and_signifier(journal):
+    """Une description vide et Signifier.NONE effacent les anciennes valeurs."""
+    task = journal.add_task("x", "détail", signifier=Signifier.IDEA)
+    journal.update_entry(task.entry_id, "x")
+    assert task.description == ""
+    assert task.signifier == Signifier.NONE
+
+
+def test_update_entry_keeps_the_other_fields(journal):
+    """L'identifiant, la date, la collection et l'état ne changent pas."""
+    journal.create_collection("Pro")
+    task = journal.add_task("x", log_date=date(2026, 12, 3), collection="Pro")
+    journal.complete_task(task.entry_id)
+    entry_id = task.entry_id
+    journal.update_entry(entry_id, "renommée")
+    assert task.entry_id == entry_id
+    assert journal.entries[entry_id] is task
+    assert task.log_date == date(2026, 12, 3)
+    assert task.collection == "Pro"
+    assert task.status == TaskStatus.DONE
+
+
+def test_update_note(journal):
+    """Une note se modifie comme une tâche."""
+    note = journal.add_note("idée", "a")
+    journal.update_entry(note.entry_id, "meilleure idée", "b", Signifier.IDEA)
+    assert (note.name, note.description) == ("meilleure idée", "b")
+    assert note.signifier == Signifier.IDEA
+
+
+def test_update_event_time(journal):
+    """L'heure d'un événement peut être changée puis retirée."""
+    event = journal.add_event("Dentiste", TODAY, event_time=time(9, 30))
+    journal.update_entry(event.entry_id, "Dentiste", event_time=time(14, 0))
+    assert event.event_time == time(14, 0)
+    journal.update_entry(event.entry_id, "Dentiste")  # sans heure
+    assert event.event_time is None
+
+
+def test_update_entry_unknown_id(journal):
+    """Un identifiant inconnu lève EntryNotFoundError."""
+    with pytest.raises(EntryNotFoundError):
+        journal.update_entry("inconnu", "x")
+
+
+def test_update_entry_empty_name_changes_nothing(journal):
+    """Un nom vide est refusé et l'entrée reste intacte."""
+    task = journal.add_task("x", "détail", signifier=Signifier.IDEA)
+    for bad in ("", "   "):
+        with pytest.raises(EmptyNameError):
+            journal.update_entry(task.entry_id, bad, "autre", Signifier.PRIORITY)
+    assert task.name == "x"
+    assert task.description == "détail"
+    assert task.signifier == Signifier.IDEA
+
+
+def test_update_entry_invalid_signifier_changes_nothing(journal):
+    """Un signifiant invalide est refusé et l'entrée reste intacte."""
+    task = journal.add_task("x", "détail")
+    with pytest.raises(ValueError):
+        journal.update_entry(task.entry_id, "autre nom", "autre", "*")
+    assert task.name == "x"
+    assert task.description == "détail"
+
+
+def test_update_event_invalid_time_changes_nothing(journal):
+    """Une heure invalide est refusée et l'événement reste intact."""
+    event = journal.add_event("e", TODAY, event_time=time(9, 0))
+    with pytest.raises(InvalidDateError):
+        journal.update_entry(event.entry_id, "autre nom", event_time="9h")
+    assert event.name == "e"
+    assert event.event_time == time(9, 0)
+
+
+def test_update_time_is_refused_on_task_and_note(journal):
+    """Seul un événement peut avoir une heure."""
+    task = journal.add_task("t")
+    note = journal.add_note("n")
+    for entry in (task, note):
+        with pytest.raises(InvalidDateError):
+            journal.update_entry(entry.entry_id, "x", event_time=time(9, 0))
+        assert entry.name in ("t", "n")  # pas renommée
+
+
+def test_update_entry_is_logged(journal, caplog):
+    """Une modification réussie écrit un INFO, un échec écrit un ERROR."""
+    task = journal.add_task("x")
+    with caplog.at_level(logging.INFO, logger="bujo.journal"):
+        journal.update_entry(task.entry_id, "y")
+        with pytest.raises(EmptyNameError):
+            journal.update_entry(task.entry_id, " ")
+    levels = [record.levelno for record in caplog.records]
+    assert levels == [logging.INFO, logging.ERROR]
+
+
+# ======================================================================
 # Migration
 # ======================================================================
 
