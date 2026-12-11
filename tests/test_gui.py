@@ -7,7 +7,7 @@ Ils sont ignorés si Streamlit n'est pas installé.
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import date
+from datetime import date, time
 from pathlib import Path
 
 import pytest
@@ -328,6 +328,102 @@ def test_abandoned_task_is_struck(data_dir: Path) -> None:
     app.button(key=f"day-{ids[0]}-abandon").click().run()
 
     assert "<s>Inutile</s>" in page_text(app)
+
+
+def test_edit_task_changes_text_and_is_saved(data_dir: Path) -> None:
+    """Vérifie qu'on peut modifier le nom, la description et le signifiant.
+
+    Args:
+        data_dir: Dossier des comptes temporaire.
+    """
+    ids: list[str] = []
+    app = logged_in_app(
+        data_dir,
+        lambda journal: ids.append(journal.add_task("Ancien nom").entry_id),
+    )
+    key = f"day-{ids[0]}-edit"
+    app.text_input(key=f"{key}-name").input("  Nouveau nom ")
+    app.text_input(key=f"{key}-description").input("Un détail")
+    app.selectbox(key=f"{key}-signifier").select("* Priorité")
+    app.button(key=f"FormSubmitter:{key}-form-Enregistrer").click().run()
+
+    assert not app.exception
+    assert "Nouveau nom" in page_text(app)
+    assert "Ancien nom" not in page_text(app)
+    assert "* priorité" in page_text(app)
+    task = saved_journal(data_dir).get_entry(ids[0])  # même identifiant
+    assert task.name == "Nouveau nom"
+    assert task.description == "Un détail"
+    assert task.signifier is Signifier.PRIORITY
+    assert task.status is TaskStatus.TODO
+
+
+def test_edit_with_empty_name_shows_error(data_dir: Path) -> None:
+    """Vérifie qu'un nom vide est refusé et que l'entrée reste intacte.
+
+    Args:
+        data_dir: Dossier des comptes temporaire.
+    """
+    ids: list[str] = []
+    app = logged_in_app(
+        data_dir,
+        lambda journal: ids.append(journal.add_task("Garde-moi").entry_id),
+    )
+    key = f"day-{ids[0]}-edit"
+    app.text_input(key=f"{key}-name").input("   ")
+    app.button(key=f"FormSubmitter:{key}-form-Enregistrer").click().run()
+
+    assert app.error[0].value == "Le nom ne peut pas être vide."
+    assert saved_journal(data_dir).get_entry(ids[0]).name == "Garde-moi"
+
+
+def test_edit_event_time(data_dir: Path) -> None:
+    """Vérifie qu'on peut changer puis retirer l'heure d'un événement.
+
+    Args:
+        data_dir: Dossier des comptes temporaire.
+    """
+    ids: list[str] = []
+    app = logged_in_app(
+        data_dir,
+        lambda journal: ids.append(
+            journal.add_event(
+                "Dentiste", journal.today, event_time=time(9, 30)
+            ).entry_id
+        ),
+    )
+    key = f"day-{ids[0]}-edit"
+    submit = f"FormSubmitter:{key}-form-Enregistrer"
+
+    app.time_input(key=f"{key}-time").set_value(time(14, 0))
+    app.button(key=submit).click().run()
+    assert not app.exception
+    assert "14:00" in page_text(app)
+    event = saved_journal(data_dir).get_entry(ids[0])
+    assert event.event_time == time(14, 0)
+
+    app.checkbox(key=f"{key}-has-time").uncheck()
+    app.button(key=submit).click().run()
+    assert saved_journal(data_dir).get_entry(ids[0]).event_time is None
+
+
+def test_edit_note_has_no_time_field(data_dir: Path) -> None:
+    """Vérifie qu'une note se modifie, sans champ d'heure.
+
+    Args:
+        data_dir: Dossier des comptes temporaire.
+    """
+    ids: list[str] = []
+    app = logged_in_app(
+        data_dir,
+        lambda journal: ids.append(journal.add_note("Idée").entry_id),
+    )
+    key = f"day-{ids[0]}-edit"
+    assert [c for c in app.checkbox if c.key == f"{key}-has-time"] == []
+    app.text_input(key=f"{key}-name").input("Meilleure idée")
+    app.button(key=f"FormSubmitter:{key}-form-Enregistrer").click().run()
+
+    assert saved_journal(data_dir).get_entry(ids[0]).name == "Meilleure idée"
 
 
 def test_entry_text_is_escaped(data_dir: Path) -> None:
