@@ -5,6 +5,15 @@ Toutes les évolutions notables du projet sont consignées ici.
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Ajouté
+
+- Bibliothèque : méthode `Journal.update_entry` pour modifier le nom, la
+  description, le signifiant et (pour un événement) l'heure d'une entrée.
+- Interface : bouton « Modifier » (crayon) à côté de la poubelle, qui ouvre
+  un formulaire prérempli.
+
 ## [1.0.1] - 2026-12-08
 
 ### Ajouté

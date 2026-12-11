@@ -55,6 +55,11 @@ Actions possibles sur chaque tâche en attente :
 - la planifier dans un mois futur ;
 - la supprimer.
 
+Toute entrée (tâche, événement ou note) peut aussi être modifiée avec le
+bouton crayon : un formulaire prérempli permet de changer son nom, sa
+description, son signifiant et, pour un événement, son heure. Pour changer
+une tâche de jour, on utilise la migration.
+
 Les cartes sont colorées selon le type d'entrée. Le volet latéral rappelle
 la légende des symboles et propose l'interrupteur **Mode nuit**, aussi
 présent sur la page de connexion : il passe l'interface en thème sombre
