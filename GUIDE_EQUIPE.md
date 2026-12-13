@@ -2,100 +2,146 @@
 
 Équipe : Manohisoa, Joseph, Shems.
 Date limite de rendu : **15 décembre 2026 à minuit**.
-Référence technique : `CONTRAT.md` (noms, règles métier). En cas de doute, il fait foi.
+Référence technique : [`CONTRAT_NOMMAGE.md`](CONTRAT_NOMMAGE.md) (noms,
+règles métier, workflow). En cas de doute, il fait foi.
 
 ## 1. Le projet en 30 secondes
 
-Nous créons le moteur Python d'un Bullet Journal : une bibliothèque de classes et de fonctions réutilisables, sans interface graphique. Elle doit permettre de :
+Un Bullet Journal en Python, en deux parties :
 
-- créer trois types d'entrées : tâches (•), événements (○), notes (–) ;
-- faire évoluer l'état d'une tâche : à faire (•), terminée (×), migrée (>), planifiée (<), abandonnée (barrée) ;
-- ranger les entrées par jour, par mois, dans le futur ou dans des collections ;
-- migrer les tâches non terminées (geste central de la méthode) ;
-- sauvegarder et recharger le journal en JSON, avec tests, documentation, logs et vérifications automatiques sur GitHub.
+- **la bibliothèque `bujo`**, publiée sur PyPI (`bujo-journal-ing1`) :
+  tâches (•), événements (○) et notes (–), cycle de vie des tâches,
+  Daily, Monthly et Future Logs, migration, collections, index, recherche,
+  sauvegarde JSON, export Markdown, comptes protégés par mot de passe et
+  journaux chiffrés ;
+- **l'interface web** Streamlit (`app/streamlit_app.py`) : création de
+  compte, connexion, vues Jour, Mois et Collections, modification des
+  entrées, mode nuit.
 
-## 2. Ce que nous visons
+Le tout avec tests (couverture supérieure à 90 %), documentation Sphinx,
+logs, CI à chaque push et publication automatique sur PyPI à chaque tag.
+
+## 2. Où nous en sommes
 
 | Niveau | Contenu | Statut |
 |---|---|---|
-| 1 | Tâches : ajouter, terminer, supprimer, lister les tâches en cours. Cycle de vie. Trois types d'entrées. | **Obligatoire** |
-| 2 | Daily et Monthly Logs, migration jour et mois, signifiants, affichage avec symboles | **Obligatoire** |
-| 3 | Future Log, index et collections, JSON, export Markdown, recherche, couverture de tests supérieure à 90 % | Visé, à faire si le temps le permet |
-| Bonus | Package, TestPyPI puis PyPI, pipeline CD sur tags | Optionnel |
-| Plus loin | Interface en ligne de commande, Docker, assistant de migration, chiffrement | Optionnel |
+| 1 | Tâches : ajouter, terminer, supprimer, lister les tâches en cours. Cycle de vie. Trois types d'entrées. | ✅ Fait |
+| 2 | Daily et Monthly Logs, migration jour et mois, signifiants, affichage avec symboles | ✅ Fait |
+| 3 | Future Log, index et collections, JSON, export Markdown, recherche, couverture supérieure à 90 % | ✅ Fait |
+| Bonus | Package, TestPyPI puis PyPI, pipeline CD sur tags | ✅ Fait : 0.1.0 sur TestPyPI, puis 0.1.1, 1.0.0 et 1.0.1 sur PyPI |
+| Plus loin | Docker, chiffrement, interface graphique | ✅ Fait |
+| Plus loin | Interface en ligne de commande | Non fait (remplacée par l'interface web) |
+| Plus loin | Assistant de migration | En partie : migration groupée du jour (`migrate_day`) et du mois (`migrate_month`), avec un bouton dans l'interface |
 
-On termine un niveau (code, tests, documentation) avant de commencer le suivant. Un niveau propre et complet vaut mieux qu'un niveau supérieur inachevé.
+Versions publiées : 0.1.0 (TestPyPI), puis `v0.1.1`, `v1.0.0` et `v1.0.1`
+(détail dans
+[`CHANGELOG.md`](CHANGELOG.md)). Depuis la 1.0.1, `dev` contient en plus la
+modification des entrées (bouton crayon) et le nouveau README.
 
-## 3. Répartition
+## 3. Qui a fait quoi
 
-Trois blocs indépendants : chacun travaille dans ses propres fichiers, sur sa propre branche, puis on assemble par Pull Requests. Comme personne ne touche aux fichiers des autres, les conflits de fusion sont rares.
+### Manohisoa : infrastructure, sauvegarde, sécurité, CI/CD
 
-### Manohisoa : infrastructure, sauvegarde, logs, CI/CD (branche `feat/persistence`)
+- Création du dépôt, protections de `main` et `dev`, configuration
+  (`requirements.txt`, `environment.yml`, `.flake8`, `.pydocstyle`,
+  `.gitignore`, `pyproject.toml`).
+- CI GitHub Actions (`ci.yml`) : `flake8`, `pydocstyle`, tests sous
+  Python 3.10, 3.11 et 3.12 avec seuil de couverture, construction Sphinx.
+- `bujo/logger.py`, `bujo/persistence.py`, `tests/conftest.py` et leurs
+  tests.
+- `bujo/security.py` (`UserStore`, PBKDF2, Fernet) et
+  `AuthenticationError`, avec `tests/test_security.py`.
+- `examples/demo.py` et les logs de démonstration.
+- Packaging PyPI, `Dockerfile`, pipeline CD (`cd.yml`).
 
-Fichiers : `bujo/persistence.py`, `bujo/logger.py`, `tests/conftest.py`, `tests/test_persistence.py`, `tests/test_logger.py`, `examples/demo.py`, `.github/workflows/ci.yml`, `README.md`, `requirements.txt`, `environment.yml`, `pyproject.toml`, `.flake8`, `.pydocstyle`, `.gitignore`.
+### Joseph : modèles, affichage, interface web, documentation
 
-- [ ] Créer le dépôt GitHub avec l'arborescence du contrat, `.gitignore` (sans ignorer `logs/`), `requirements.txt`, `environment.yml`, `.flake8`, `.pydocstyle`, `pyproject.toml`, `CONTRAT.md`, `GUIDE_EQUIPE.md`.
-- [ ] Protéger `main` sur GitHub (CI obligatoire, une relecture) et inviter Joseph et Shems.
-- [ ] Écrire `tests/conftest.py` : date du jour fixe et fixture `journal`.
-- [ ] CI GitHub Actions (`ci.yml`), à chaque push : `flake8`, `pydocstyle`, `pytest --cov=bujo` avec seuil de 90 %, construction Sphinx.
-- [ ] `bujo/logger.py` : `setup_logger`, fichiers `logs/debug.log` et `logs/error.log`. Tests dans `tests/test_logger.py`.
-- [ ] `bujo/persistence.py` : `save_journal_to_json`, `load_journal_from_json` (sans `pickle`), `export_daily_log_to_markdown`, `export_monthly_log_to_markdown`. Tests dans `tests/test_persistence.py`, fichiers invalides compris.
-- [ ] `examples/demo.py` : scénario d'utilisation qui produit les fichiers de `logs/`.
-- [ ] `README.md` : installation, exécution, utilisation, exemple d'API.
-- [ ] Livraison : logs de démonstration présents dans `logs/`, tag de version.
-- [ ] Optionnel : package, TestPyPI puis PyPI, workflow CD sur tags (jeton dans les secrets GitHub), interface en ligne de commande, Dockerfile.
+- `bujo/exceptions.py`, `bujo/models.py`, `bujo/display.py` et leurs tests
+  (avec l'aide de Manohisoa sur les tests et l'affichage).
+- Documentation Sphinx (`docs/`, dont la page sur l'interface).
+- Interface web `app/streamlit_app.py` et `tests/test_gui.py` : connexion,
+  création de compte, vues, design, mode nuit.
+- Correctifs : identifiants dangereux refusés (traversée de chemin),
+  installation du paquet dans `cd.yml` avant le contrôle de version.
+- `README.md`, `CHANGELOG.md`, `LICENSE`, `py.typed`, publication des
+  versions 1.0.0 et 1.0.1.
 
-### Joseph : objets et règles métier, affichage, documentation (branches `feat/models` et `feat/display`)
+### Shems : organisation du journal et migration
 
-Fichiers : `bujo/exceptions.py`, `bujo/models.py`, `bujo/display.py`, `tests/test_models.py`, `tests/test_display.py`, `docs/`.
+- `bujo/journal.py` et `tests/test_journal.py` : `Journal`, vues
+  `DailyLog`, `MonthlyLog` et `FutureLog`, migrations, `Collection`,
+  `Index`, `search`, sérialisation, journalisation des actions.
+- `Journal.update_entry` et le bouton « Modifier » de l'interface.
 
-- [ ] **En premier (jalon 1)** : publier un squelette de `exceptions.py` et `models.py` (classes et signatures conformes au contrat, corps provisoires) pour débloquer Shems et Manohisoa.
-- [ ] `bujo/exceptions.py` : `BujoError` et ses 6 exceptions (`EmptyNameError`, `InvalidDateError`, `EntryNotFoundError`, `InvalidStateTransitionError`, `CollectionError`, `PersistenceError`).
-- [ ] `bujo/models.py` : enums, fonctions de validation, `Entry` (`to_dict`, `from_dict`), `Task` (table `ALLOWED_TRANSITIONS`, `complete`, `abandon`, `mark_migrated`, `mark_scheduled`), `Event`, `Note`.
-- [ ] `tests/test_models.py` : chaque création, chaque transition autorisée et interdite, chaque erreur de validation, aller-retour `to_dict` / `from_dict`.
-- [ ] `bujo/display.py` : `format_entry`, `format_daily_log`, `format_monthly_log`, `format_collection`, `format_legend`. Tests dans `tests/test_display.py`.
-- [ ] Documentation Sphinx dans `docs/` (génération sans avertissement).
-- [ ] Optionnel : chiffrement de la sauvegarde.
+## 4. Travailler ensemble sur GitHub
 
-### Shems : organisation du journal et migration (branche `feat/journal`)
+- **Un propriétaire par fichier** (voir l'arborescence du contrat). Pour
+  modifier le fichier d'un autre, on le prévient et on passe par une Pull
+  Request.
+- **Partir de `dev` à jour** : `git switch dev`, `git pull`, puis
+  `git switch -c feat/mon-sujet`.
+- **Avant d'ouvrir une PR**, lancer en local :
 
-Fichiers : `bujo/journal.py`, `tests/test_journal.py`.
+  ```bash
+  pytest --cov=bujo
+  flake8 bujo app tests examples
+  pydocstyle bujo app tests examples
+  ```
 
-- [ ] Niveau 1 : `Journal`, `add_task`, `add_event`, `add_note`, `get_entry`, `complete_task`, `abandon_task`, `delete_entry`, `get_pending_tasks`.
-- [ ] Niveau 2 : vues `DailyLog` et `MonthlyLog`, `migrate_task_to_day`, `migrate_task_to_month`, `migrate_day`, `migrate_month`, signifiants.
-- [ ] Niveau 3 : `FutureLog` et `schedule_task_to_future`, `Collection`, `Index`, méthodes de collection, `search`, `to_dict` et `from_dict` du journal.
-- [ ] `tests/test_journal.py` : ajout, suppression, cycle de vie, migration (dates invalides et notes comprises), vues, recherche, collections.
-- [ ] Journalisation de chaque action et de chaque échec métier.
-- [ ] Optionnel : assistant de migration de fin de mois.
+- **Pull Request courte et ciblée** vers `dev`, avec un titre explicite et
+  une description de ce qui change. Fusion quand la CI est verte.
+- **Changer un nom ou une signature du contrat** : on prévient le groupe et
+  on met à jour `CONTRAT_NOMMAGE.md` dans la même PR.
+- **Toute évolution visible** est ajoutée à `CHANGELOG.md`, dans la
+  section « Non publié ».
 
-## 4. GitHub : travailler ensemble sans conflits
+### Publier une version
 
-- **Un propriétaire par fichier.** Les fichiers partagés (`bujo/__init__.py`, `CONTRAT.md`, `README.md`) ne changent que par une Pull Request dédiée, annoncée au groupe.
-- **Une branche par sujet** : `feat/models`, `feat/display`, `feat/journal`, `feat/persistence`, puis `fix/...`, `test/...`, `docs/...`.
-- **Avant d'ouvrir une PR** : `git pull --rebase origin main`, lancer `pytest`, `flake8` et `pydocstyle` en local.
-- **Pull Request courte et ciblée**, avec un titre explicite et une description de ce qui change. Une relecture par un autre membre (Manohisoa relit Joseph, Joseph relit Shems, Shems relit Manohisoa), puis fusion quand la CI est verte.
-- **Ordre de fusion** : `exceptions.py` et `models.py` d'abord (squelette puis version complète), puis `journal.py` et `persistence.py`, puis `display.py`. Les autres rebasent sur `main` après chaque fusion.
-- **Commits** courts et préfixés : `feat:`, `fix:`, `test:`, `docs:`, `chore:`.
-- **Changer un nom ou une signature du contrat** : on prévient le groupe et on met à jour `CONTRAT.md` dans la même PR.
-- **Tags** : `v0.1.0` pour la première version stable assemblée, puis `v1.0.0` pour le rendu.
+1. Dans une PR vers `dev` : passer `__version__` (`bujo/__init__.py`) au
+   nouveau numéro et renommer « Non publié » en `[X.Y.Z] - date` dans le
+   CHANGELOG.
+2. PR de `dev` vers `main`, fusionnée par commit de fusion.
+3. Sur `main` à jour : `git tag -a vX.Y.Z -m "Version X.Y.Z"` puis
+   `git push origin vX.Y.Z`.
+4. Suivre le workflow CD dans l'onglet Actions, puis vérifier la page PyPI.
 
-## 5. Feuille de route
+## 5. Chronologie
 
-| Dates | Étape | Contenu |
+| Dates | Étape | Ce qui a été fait |
 |---|---|---|
-| 14 au 17 nov | **0. Mise en place** | Lecture des ressources sur le Bullet Journal, accord sur le vocabulaire et sur `CONTRAT.md`. Manohisoa crée le dépôt, la CI de base et les protections. Chacun crée sa branche. |
-| 18 au 27 nov | **1. Niveau 1** | Joseph livre le squelette (dès le 18 ou 19) puis les modèles complets et testés. Shems et Manohisoa avancent en parallèle sur le contrat. Fusion de `models.py` en premier. |
-| 28 nov au 6 déc | **2. Niveau 2** | Daily et Monthly Logs, migration, signifiants, affichage, logs. Premier assemblage sur `main` par Pull Requests, vérifié avec `examples/demo.py`. |
-| 7 au 12 déc | **3. Niveau 3 et finitions** | Selon le temps : Future Log, collections, index, JSON, Markdown, recherche, couverture supérieure à 90 %, Sphinx. Bonus PyPI en dernier. **Gel du code le 12 déc.** |
-| 13 au 15 déc | **4. Vérification et rendu** | Clone neuf du dépôt, environnement vierge, tests, documentation, CI verte, logs présents. Envoi du lien (visée : le 14 au soir). |
+| 14 nov | **0. Mise en place** | Dépôt, contrat, guide, arborescence. |
+| 21 au 27 nov | **1. Fondations** | Exceptions, modèles, persistance, première CI, configuration Sphinx. |
+| 1er déc | **2. Assemblage** | Journal, logger, persistance, affichage et démo fusionnés dans `dev`. CI complète. |
+| 2 au 5 déc | **3. Bonus** | Packaging, Docker, CD (0.1.0 sur TestPyPI, `v0.1.1` sur PyPI), interface Streamlit, comptes chiffrés. |
+| 8 déc | **4. Finitions** | Nouvelle interface (connexion, design, mode nuit), correctif de sécurité, README, CHANGELOG, licence. Publication de `v1.0.0` et `v1.0.1`. |
+| 11 au 13 déc | **5. Derniers ajouts** | Modification des entrées, README réécrit avec captures, contrat et guide mis à jour. |
+| 13 au 15 déc | **6. Vérification et rendu** | Clone neuf, environnement vierge, tests, documentation, CI verte, logs présents. Envoi du lien. |
 
-Si une étape prend du retard, on réduit le contenu du niveau suivant, jamais la qualité du niveau en cours.
+## 6. Avant le rendu
 
-## 6. Règles d'or
+- [ ] Fusionner `dev` dans `main` (modification des entrées, README, contrat
+  et guide). Publier une `v1.1.0` si on veut ces nouveautés sur PyPI.
+- [ ] Clone neuf, `pip install -e ".[dev]"`, puis `pytest --cov=bujo`,
+  `flake8`, `pydocstyle` et `sphinx-build -W -b html docs docs/_build/html`.
+- [ ] Lancer `python examples/demo.py` et vérifier `logs/debug.log` et
+  `logs/error.log`.
+- [ ] Lancer l'interface (`streamlit run app/streamlit_app.py`) : créer un
+  compte, ajouter, modifier, migrer, se déconnecter et se reconnecter.
+- [ ] CI verte sur `main`, envoi du lien du dépôt.
 
-1. **Typer et documenter chaque fonction** : type hints et docstring (Google). Sans cela, la CI bloque la fusion.
-2. **Chacun écrit les tests de son code** en même temps que le code, cas d'erreur compris.
-3. **Jamais de commit sur `main`** : branche, Pull Request, relecture par un autre membre, CI verte.
-4. **Identifiant unique** : deux tâches peuvent avoir le même nom, on utilise toujours `entry_id`.
-5. **Ne pas casser le contrat** : voir section 4.
-6. **Chacun doit pouvoir expliquer tout le code**, y compris celui des deux autres.
+## 7. Règles d'or
+
+1. **Typer et documenter chaque fonction** : type hints et docstring
+   (Google). Sans cela, la CI bloque la fusion.
+2. **Chacun écrit les tests de son code** en même temps que le code, cas
+   d'erreur compris.
+3. **Jamais de push sur `main` ni sur `dev`** : branche, Pull Request, CI
+   verte.
+4. **Identifiant unique** : deux tâches peuvent avoir le même nom, on
+   utilise toujours `entry_id`.
+5. **Pas de règle métier dans l'interface** : elle passe par la
+   bibliothèque.
+6. **Jamais de secret dans le dépôt** : les jetons PyPI vivent dans les
+   secrets GitHub, les mots de passe ne sont jamais écrits en clair.
+7. **Chacun doit pouvoir expliquer tout le code**, y compris celui des deux
+   autres.
