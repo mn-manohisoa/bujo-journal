@@ -26,3 +26,7 @@ docs/_build
 # --- Environnements virtuels locaux ---
 .venv
 venv
+
+# --- Données locales d'exécution (comptes utilisateurs et journaux chiffrés) ---
+# Évite d'embarquer des comptes locaux de test dans l'image Docker.
+data/
