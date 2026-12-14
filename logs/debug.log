@@ -13,3 +13,18 @@
 2026-12-01 17:19:04,626 | INFO     | bujo.persistence | Journal chargé depuis /tmp/tmpxcokr1qz/journal.json (5 entrée(s))
 2026-12-01 17:19:04,627 | INFO     | bujo.persistence | Journal exporté en Markdown dans /tmp/tmpxcokr1qz/jour.md
 2026-12-01 17:19:04,627 | CRITICAL | bujo.persistence | Journal corrompu (/tmp/tmpxcokr1qz/journal.json) : JSON invalide : Expecting property name enclosed in double quotes: line 1 column 3 (char 2)
+2026-12-11 13:23:08,300 | INFO     | bujo.journal | Ajout task « Faire les courses » (bcdad6f7-347e-43b6-a25d-96eb906e3763) le 2026-12-11.
+2026-12-11 13:23:08,300 | INFO     | bujo.journal | Ajout task « Rendre le rapport » (ec1ced83-92d5-4545-91aa-9f90d03ee610) le 2026-12-11.
+2026-12-11 13:23:08,300 | INFO     | bujo.journal | Ajout event « Dentiste » (625c9f46-653d-45ed-975d-428360adedc5) le 2026-12-13.
+2026-12-11 13:23:08,300 | INFO     | bujo.journal | Ajout note « Idée : essayer le bullet journal » (eb25356e-23c7-4065-a281-daca3a53dbcc) le 2026-12-11.
+2026-12-11 13:23:08,300 | DEBUG    | bujo.models | Tâche bcdad6f7-347e-43b6-a25d-96eb906e3763 : todo -> done.
+2026-12-11 13:23:08,301 | INFO     | bujo.journal | Tâche bcdad6f7-347e-43b6-a25d-96eb906e3763 terminée.
+2026-12-11 13:23:08,301 | DEBUG    | bujo.models | Tâche ec1ced83-92d5-4545-91aa-9f90d03ee610 : todo -> migrated.
+2026-12-11 13:23:08,301 | INFO     | bujo.journal | Tâche ec1ced83-92d5-4545-91aa-9f90d03ee610 migrée : copie 82cee2c1-fb7e-475b-ae06-8a27f4c796e8 créée le 2026-12-12.
+2026-12-11 13:23:08,301 | ERROR    | bujo.journal | Échec de complete_task : Transition interdite : done -> done.
+2026-12-11 13:23:08,301 | ERROR    | bujo.journal | Échec de get_entry : Aucune entrée d'identifiant 'identifiant-inconnu'.
+2026-12-11 13:23:08,301 | ERROR    | bujo.journal | Échec de add_task : Le nom ne peut pas être vide.
+2026-12-11 13:23:08,304 | INFO     | bujo.persistence | Journal sauvegardé dans /var/folders/pv/3fzlvws93cz1bpg3mlxg3ygw0000gn/T/tmp63p3glx4/journal.json (5 entrée(s))
+2026-12-11 13:23:08,304 | INFO     | bujo.persistence | Journal chargé depuis /var/folders/pv/3fzlvws93cz1bpg3mlxg3ygw0000gn/T/tmp63p3glx4/journal.json (5 entrée(s))
+2026-12-11 13:23:08,305 | INFO     | bujo.persistence | Journal exporté en Markdown dans /var/folders/pv/3fzlvws93cz1bpg3mlxg3ygw0000gn/T/tmp63p3glx4/jour.md
+2026-12-11 13:23:08,305 | CRITICAL | bujo.persistence | Journal corrompu (/var/folders/pv/3fzlvws93cz1bpg3mlxg3ygw0000gn/T/tmp63p3glx4/journal.json) : JSON invalide : Expecting property name enclosed in double quotes: line 1 column 3 (char 2)

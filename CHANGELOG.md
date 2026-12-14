@@ -5,6 +5,24 @@ Toutes les évolutions notables du projet sont consignées ici.
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et le projet suit le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [1.1.0] - 2026-12-15
+
+### Ajouté
+- Modification d'une entrée existante (`Journal.update_entry` dans `bujo/journal.py`)
+  permettant de mettre à jour le nom, la description, le signifiant et l'heure d'un
+  événement avec validation préalable.
+- Bouton d'édition (icône crayon) dans l'interface web Streamlit (`app/streamlit_app.py`)
+  pour modifier directement les entrées depuis les vues Jour, Mois et Collections.
+- Versionnement de la documentation HTML compilée par Sphinx (`docs/_build/html/`).
+
+### Modifié
+- Réécriture complète de `README.md` (présentation, installation PyPI/Conda/dev,
+  interface Streamlit, chiffrement multi-utilisateurs, Docker, documentation et
+  procédure de release).
+- Mise à jour de `CONTRAT_NOMMAGE.md` et `GUIDE_EQUIPE.md` pour refléter l'état
+  final du dépôt et la chronologie de livraison.
+- Exclusion explicite du répertoire local `data/` dans `.gitignore` et `.dockerignore`.
+
 ## [1.0.1] - 2026-12-08
 
 ### Ajouté

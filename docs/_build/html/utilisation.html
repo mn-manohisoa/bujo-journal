@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+
+<html lang="fr" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Utilisation &#8212; Bullet Journal (bujo)</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=5ecbeea2" />
+    <link rel="stylesheet" type="text/css" href="_static/basic.css?v=b08954a9" />
+    <link rel="stylesheet" type="text/css" href="_static/alabaster.css?v=27fed22d" />
+    <script src="_static/documentation_options.js?v=740f9163"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/translations.js?v=e6b791cb"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Recherche" href="search.html" />
+    <link rel="next" title="Interface graphique" href="interface.html" />
+    <link rel="prev" title="Installation" href="installation.html" />
+   
+  <link rel="stylesheet" href="_static/custom.css" type="text/css" />
+  
+
+  
+  
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <section id="utilisation">
+<h1>Utilisation<a class="headerlink" href="#utilisation" title="Lien vers cette rubrique">¶</a></h1>
+<p>Cette page présente les objets de base du journal. Le scénario complet
+(journal, migrations, sauvegarde) est disponible dans
+<code class="docutils literal notranslate"><span class="pre">examples/demo.py</span></code>.</p>
+<section id="creer-des-entrees">
+<h2>Créer des entrées<a class="headerlink" href="#creer-des-entrees" title="Lien vers cette rubrique">¶</a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">date</span><span class="p">,</span> <span class="n">time</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">bujo.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">Event</span><span class="p">,</span> <span class="n">Note</span><span class="p">,</span> <span class="n">Signifier</span><span class="p">,</span> <span class="n">Task</span>
+
+<span class="n">task</span> <span class="o">=</span> <span class="n">Task</span><span class="p">(</span><span class="s2">&quot;Rendre le projet&quot;</span><span class="p">,</span> <span class="n">log_date</span><span class="o">=</span><span class="n">date</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">14</span><span class="p">),</span>
+            <span class="n">signifier</span><span class="o">=</span><span class="n">Signifier</span><span class="o">.</span><span class="n">PRIORITY</span><span class="p">)</span>
+<span class="n">event</span> <span class="o">=</span> <span class="n">Event</span><span class="p">(</span><span class="s2">&quot;Soutenance&quot;</span><span class="p">,</span> <span class="n">date</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">15</span><span class="p">),</span> <span class="n">event_time</span><span class="o">=</span><span class="n">time</span><span class="p">(</span><span class="mi">9</span><span class="p">,</span> <span class="mi">30</span><span class="p">))</span>
+<span class="n">note</span> <span class="o">=</span> <span class="n">Note</span><span class="p">(</span><span class="s2">&quot;Penser à relire le contrat&quot;</span><span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">symbol</span><span class="p">,</span> <span class="n">task</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>    <span class="c1"># • Rendre le projet</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">symbol</span><span class="p">,</span> <span class="n">event</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>  <span class="c1"># ○ Soutenance</span>
+</pre></div>
+</div>
+<p>Chaque entrée reçoit un identifiant unique <code class="docutils literal notranslate"><span class="pre">entry_id</span></code> : deux tâches
+peuvent porter le même nom, on les désigne toujours par leur identifiant.</p>
+</section>
+<section id="faire-evoluer-une-tache">
+<h2>Faire évoluer une tâche<a class="headerlink" href="#faire-evoluer-une-tache" title="Lien vers cette rubrique">¶</a></h2>
+<p>Une tâche part de l’état <code class="docutils literal notranslate"><span class="pre">TODO</span></code>. Les états <code class="docutils literal notranslate"><span class="pre">DONE</span></code>, <code class="docutils literal notranslate"><span class="pre">ABANDONED</span></code>,
+<code class="docutils literal notranslate"><span class="pre">MIGRATED</span></code> et <code class="docutils literal notranslate"><span class="pre">SCHEDULED</span></code> sont finaux : toute nouvelle action lève
+<a class="reference internal" href="api/exceptions.html#bujo.exceptions.InvalidStateTransitionError" title="bujo.exceptions.InvalidStateTransitionError"><code class="xref py py-class docutils literal notranslate"><span class="pre">InvalidStateTransitionError</span></code></a>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">bujo.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">InvalidStateTransitionError</span>
+
+<span class="n">task</span><span class="o">.</span><span class="n">complete</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">symbol</span><span class="p">,</span> <span class="n">task</span><span class="o">.</span><span class="n">is_pending</span><span class="p">)</span>  <span class="c1"># × False</span>
+
+<span class="k">try</span><span class="p">:</span>
+    <span class="n">task</span><span class="o">.</span><span class="n">abandon</span><span class="p">()</span>
+<span class="k">except</span> <span class="n">InvalidStateTransitionError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>  <span class="c1"># Transition interdite : done -&gt; abandoned.</span>
+</pre></div>
+</div>
+<p>La migration d’une tâche (création de la nouvelle tâche à la date cible et
+liens <code class="docutils literal notranslate"><span class="pre">migrated_to</span></code> / <code class="docutils literal notranslate"><span class="pre">migrated_from</span></code>) est réalisée par le <code class="docutils literal notranslate"><span class="pre">Journal</span></code>.</p>
+</section>
+<section id="serialiser-une-entree">
+<h2>Sérialiser une entrée<a class="headerlink" href="#serialiser-une-entree" title="Lien vers cette rubrique">¶</a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">bujo.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">Entry</span>
+
+<span class="n">data</span> <span class="o">=</span> <span class="n">event</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span>       <span class="c1"># dictionnaire compatible JSON</span>
+<span class="n">copy</span> <span class="o">=</span> <span class="n">Entry</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">data</span><span class="p">)</span> <span class="c1"># reconstruit un Event grâce à la clé &quot;type&quot;</span>
+<span class="k">assert</span> <span class="n">copy</span> <span class="o">==</span> <span class="n">event</span>         <span class="c1"># égalité fondée sur entry_id</span>
+</pre></div>
+</div>
+</section>
+<section id="intercepter-les-erreurs">
+<h2>Intercepter les erreurs<a class="headerlink" href="#intercepter-les-erreurs" title="Lien vers cette rubrique">¶</a></h2>
+<p>Toutes les erreurs métier héritent de <a class="reference internal" href="api/exceptions.html#bujo.exceptions.BujoError" title="bujo.exceptions.BujoError"><code class="xref py py-class docutils literal notranslate"><span class="pre">BujoError</span></code></a> :</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">bujo.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">BujoError</span>
+
+<span class="k">try</span><span class="p">:</span>
+    <span class="n">Task</span><span class="p">(</span><span class="s2">&quot;   &quot;</span><span class="p">)</span>
+<span class="k">except</span> <span class="n">BujoError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Erreur : </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+</section>
+
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+<h1 class="logo"><a href="index.html">Bullet Journal (bujo)</a></h1>
+
+
+
+
+
+
+
+
+
+<search id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">Sommaire</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Utilisation</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#creer-des-entrees">Créer des entrées</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#faire-evoluer-une-tache">Faire évoluer une tâche</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#serialiser-une-entree">Sérialiser une entrée</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#intercepter-les-erreurs">Intercepter les erreurs</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="interface.html">Interface graphique</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">Référence de l’API</a></li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="index.html">Documentation overview</a><ul>
+      <li>Previous: <a href="installation.html" title="Chapitre précédent">Installation</a></li>
+      <li>Next: <a href="interface.html" title="Chapitre suivant">Interface graphique</a></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &#169;2026, Manohisoa MBELO NDRIAMANAMPY, Joseph KOUTO-MESSAN, Shems BOUDJEBINA.
+      
+      |
+      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 9.1.0</a>
+      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 1.0.0</a>
+      
+      |
+      <a href="_sources/utilisation.rst.txt"
+          rel="nofollow">Page source</a>
+    </div>
+
+    
+
+    
+  </body>
+</html>

@@ -36,6 +36,7 @@ from bujo.models import (
     TaskStatus,
     validate_date,
     validate_name,
+    validate_time,
 )
 
 logger = logging.getLogger(__name__)
@@ -605,6 +606,64 @@ class Journal:
                     other.migrated_from = None
         del self.entries[entry_id]
         logger.info("Suppression de « %s » (%s).", entry.name, entry_id)
+
+    @_log_errors
+    def update_entry(
+        self,
+        entry_id: str,
+        name: str,
+        description: str = "",
+        signifier: Signifier = Signifier.NONE,
+        event_time: time | None = None,
+    ) -> Entry:
+        """Modifie le nom, la description et le signifiant d'une entrée.
+
+        Les paramètres décrivent le **nouvel état complet** de ces champs.
+        L'identifiant, la date du log, la collection et l'état d'une
+        tâche ne changent pas (pour changer de jour, on migre la tâche).
+
+        Tout est vérifié avant la première modification : en cas d'erreur,
+        l'entrée reste exactement comme avant.
+
+        Args:
+            entry_id: Identifiant de l'entrée.
+            name: Nouveau nom (les espaces autour sont retirés).
+            description: Nouvelle description (vide pour l'effacer).
+            signifier: Nouveau signifiant.
+            event_time: Nouvelle heure, pour un événement seulement
+                (`None` retire l'heure).
+
+        Returns:
+            L'entrée modifiée.
+
+        Raises:
+            EntryNotFoundError: Si l'identifiant est inconnu.
+            EmptyNameError: Si le nouveau nom est vide.
+            InvalidDateError: Si l'heure est invalide, ou si une heure est
+                donnée pour une entrée qui n'est pas un événement.
+            ValueError: Si `signifier` n'est pas un `Signifier`.
+        """
+        entry = self._lookup(entry_id)
+
+        # Étape 1 : tout vérifier, sans rien modifier.
+        new_name = validate_name(name)
+        if not isinstance(signifier, Signifier):
+            raise ValueError(f"Signifiant invalide : {signifier!r}.")
+        new_time = None
+        if isinstance(entry, Event):
+            if event_time is not None:
+                new_time = validate_time(event_time)
+        elif event_time is not None:
+            raise InvalidDateError("Seul un événement peut avoir une heure.")
+
+        # Étape 2 : appliquer les changements.
+        entry.name = new_name
+        entry.description = description
+        entry.signifier = signifier
+        if isinstance(entry, Event):
+            entry.event_time = new_time
+        logger.info("Entrée %s modifiée : « %s ».", entry_id, new_name)
+        return entry
 
     # --- Migration -----------------------------------------------------
 

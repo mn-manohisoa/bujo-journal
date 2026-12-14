@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+
+<html lang="fr" data-content_root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Exceptions métier (bujo.exceptions) &#8212; Bullet Journal (bujo)</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=5ecbeea2" />
+    <link rel="stylesheet" type="text/css" href="../_static/basic.css?v=b08954a9" />
+    <link rel="stylesheet" type="text/css" href="../_static/alabaster.css?v=27fed22d" />
+    <script src="../_static/documentation_options.js?v=740f9163"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/translations.js?v=e6b791cb"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Recherche" href="../search.html" />
+    <link rel="next" title="Modèles des entrées (bujo.models)" href="models.html" />
+    <link rel="prev" title="Référence de l’API" href="../api.html" />
+   
+  <link rel="stylesheet" href="../_static/custom.css" type="text/css" />
+  
+
+  
+  
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <section id="module-bujo.exceptions">
+<span id="exceptions-metier-bujo-exceptions"></span><h1>Exceptions métier (<code class="docutils literal notranslate"><span class="pre">bujo.exceptions</span></code>)<a class="headerlink" href="#module-bujo.exceptions" title="Lien vers cette rubrique">¶</a></h1>
+<p>Exceptions personnalisées de la bibliothèque bujo.</p>
+<p>Toutes les erreurs « métier » héritent de <a class="reference internal" href="#bujo.exceptions.BujoError" title="bujo.exceptions.BujoError"><code class="xref py py-class docutils literal notranslate"><span class="pre">BujoError</span></code></a>, ce qui permet
+à une application de les intercepter d’un seul coup avec <code class="docutils literal notranslate"><span class="pre">except</span> <span class="pre">BujoError</span></code>.</p>
+<p class="rubric">Exemple</p>
+<p>Interception de toute erreur métier lors de la création d’une tâche:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">bujo.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">BujoError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">bujo.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">Task</span>
+
+<span class="k">try</span><span class="p">:</span>
+    <span class="n">task</span> <span class="o">=</span> <span class="n">Task</span><span class="p">(</span><span class="s2">&quot;   &quot;</span><span class="p">)</span>
+<span class="k">except</span> <span class="n">BujoError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Erreur : </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+<dl class="py exception">
+<dt class="sig sig-object py" id="bujo.exceptions.BujoError">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">bujo.exceptions.</span></span><span class="sig-name descname"><span class="pre">BujoError</span></span><a class="reference internal" href="../_modules/bujo/exceptions.html#BujoError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.exceptions.BujoError" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Bases : <code class="xref py py-class docutils literal notranslate"><span class="pre">Exception</span></code></p>
+<p>Exception de base pour toutes les erreurs de la bibliothèque bujo.</p>
+<p>Elle n’est jamais levée directement : on lève toujours l’une de ses
+sous-classes, plus précise. Elle sert uniquement à intercepter
+l’ensemble des erreurs métier en un seul <code class="docutils literal notranslate"><span class="pre">except</span></code>.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="bujo.exceptions.EmptyNameError">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">bujo.exceptions.</span></span><span class="sig-name descname"><span class="pre">EmptyNameError</span></span><a class="reference internal" href="../_modules/bujo/exceptions.html#EmptyNameError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.exceptions.EmptyNameError" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Bases : <a class="reference internal" href="#bujo.exceptions.BujoError" title="bujo.exceptions.BujoError"><code class="xref py py-class docutils literal notranslate"><span class="pre">BujoError</span></code></a></p>
+<p>Levée lorsqu’un nom est vide ou uniquement composé d’espaces.</p>
+<p>Levée aussi lorsque le nom fourni n’est pas une chaîne de caractères,
+notamment par <code class="docutils literal notranslate"><span class="pre">validate_name</span></code> et le setter <code class="docutils literal notranslate"><span class="pre">Entry.name</span></code>.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="bujo.exceptions.InvalidDateError">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">bujo.exceptions.</span></span><span class="sig-name descname"><span class="pre">InvalidDateError</span></span><a class="reference internal" href="../_modules/bujo/exceptions.html#InvalidDateError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.exceptions.InvalidDateError" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Bases : <a class="reference internal" href="#bujo.exceptions.BujoError" title="bujo.exceptions.BujoError"><code class="xref py py-class docutils literal notranslate"><span class="pre">BujoError</span></code></a></p>
+<p>Levée lorsqu’une date, une heure ou une période est invalide.</p>
+<p>Couvre les cas suivants : une valeur qui n’est pas un <code class="docutils literal notranslate"><span class="pre">date</span></code> strict
+(un <code class="docutils literal notranslate"><span class="pre">datetime</span></code> est refusé), une heure qui n’est pas un <code class="docutils literal notranslate"><span class="pre">time</span></code>, un
+horodatage qui n’est pas un <code class="docutils literal notranslate"><span class="pre">datetime</span></code>, ou une date cible de
+migration qui ne respecte pas les règles du contrat.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="bujo.exceptions.EntryNotFoundError">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">bujo.exceptions.</span></span><span class="sig-name descname"><span class="pre">EntryNotFoundError</span></span><a class="reference internal" href="../_modules/bujo/exceptions.html#EntryNotFoundError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.exceptions.EntryNotFoundError" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Bases : <a class="reference internal" href="#bujo.exceptions.BujoError" title="bujo.exceptions.BujoError"><code class="xref py py-class docutils literal notranslate"><span class="pre">BujoError</span></code></a></p>
+<p>Levée lorsqu’un identifiant d’entrée est introuvable.</p>
+<p>Destinée au gestionnaire du journal, lors d’une recherche, d’une
+modification ou d’une suppression par <code class="docutils literal notranslate"><span class="pre">entry_id</span></code>.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="bujo.exceptions.InvalidStateTransitionError">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">bujo.exceptions.</span></span><span class="sig-name descname"><span class="pre">InvalidStateTransitionError</span></span><a class="reference internal" href="../_modules/bujo/exceptions.html#InvalidStateTransitionError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.exceptions.InvalidStateTransitionError" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Bases : <a class="reference internal" href="#bujo.exceptions.BujoError" title="bujo.exceptions.BujoError"><code class="xref py py-class docutils literal notranslate"><span class="pre">BujoError</span></code></a></p>
+<p>Levée lors d’un changement d’état interdit sur une entrée.</p>
+<p>Une tâche ne peut évoluer que depuis l’état <code class="docutils literal notranslate"><span class="pre">TODO</span></code> : toute action
+(<code class="docutils literal notranslate"><span class="pre">complete</span></code>, <code class="docutils literal notranslate"><span class="pre">abandon</span></code>, <code class="docutils literal notranslate"><span class="pre">mark_migrated</span></code>, <code class="docutils literal notranslate"><span class="pre">mark_scheduled</span></code>) sur
+une tâche déjà terminée, abandonnée, migrée ou planifiée lève cette
+erreur. Ces mêmes actions appliquées à un événement ou à une note la
+lèvent aussi.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="bujo.exceptions.CollectionError">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">bujo.exceptions.</span></span><span class="sig-name descname"><span class="pre">CollectionError</span></span><a class="reference internal" href="../_modules/bujo/exceptions.html#CollectionError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.exceptions.CollectionError" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Bases : <a class="reference internal" href="#bujo.exceptions.BujoError" title="bujo.exceptions.BujoError"><code class="xref py py-class docutils literal notranslate"><span class="pre">BujoError</span></code></a></p>
+<p>Levée lorsqu’une collection est inconnue ou déjà existante.</p>
+<p>Destinée au gestionnaire du journal, lors de la création, de la
+consultation ou de la suppression d’une collection.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="bujo.exceptions.PersistenceError">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">bujo.exceptions.</span></span><span class="sig-name descname"><span class="pre">PersistenceError</span></span><a class="reference internal" href="../_modules/bujo/exceptions.html#PersistenceError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.exceptions.PersistenceError" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Bases : <a class="reference internal" href="#bujo.exceptions.BujoError" title="bujo.exceptions.BujoError"><code class="xref py py-class docutils literal notranslate"><span class="pre">BujoError</span></code></a></p>
+<p>Levée lors d’une erreur d’accès ou de format des données.</p>
+<p>Couvre les échecs de lecture ou d’écriture du fichier JSON, les
+dictionnaires corrompus, incomplets ou aux valeurs invalides passés à
+<code class="docutils literal notranslate"><span class="pre">from_dict</span></code> (nom vide compris), les types d’entrée inconnus et les
+identifiants invalides.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="bujo.exceptions.AuthenticationError">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">bujo.exceptions.</span></span><span class="sig-name descname"><span class="pre">AuthenticationError</span></span><a class="reference internal" href="../_modules/bujo/exceptions.html#AuthenticationError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.exceptions.AuthenticationError" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Bases : <a class="reference internal" href="#bujo.exceptions.BujoError" title="bujo.exceptions.BujoError"><code class="xref py py-class docutils literal notranslate"><span class="pre">BujoError</span></code></a></p>
+<p>Levée lorsque l’identifiant, le mot de passe ou le déchiffrement échoue.</p>
+<p>Couvre les cas suivants : un identifiant utilisateur inexistant ou déjà
+enregistré, un mot de passe vide ou incorrect, une tentative d’ouverture
+d’un fichier chiffré appartenant à un autre utilisateur, ou un jeton de
+chiffrement altéré.</p>
+</dd></dl>
+
+</section>
+
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+<h1 class="logo"><a href="../index.html">Bullet Journal (bujo)</a></h1>
+
+
+
+
+
+
+
+
+
+<search id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">Sommaire</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../utilisation.html">Utilisation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../interface.html">Interface graphique</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">Référence de l’API</a><ul class="current">
+<li class="toctree-l2 current"><a class="current reference internal" href="#">Exceptions métier (<code class="docutils literal notranslate"><span class="pre">bujo.exceptions</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models.html">Modèles des entrées (<code class="docutils literal notranslate"><span class="pre">bujo.models</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="journal.html">Organisation du journal (<code class="docutils literal notranslate"><span class="pre">bujo.journal</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="persistence.html">Sauvegarde et export (<code class="docutils literal notranslate"><span class="pre">bujo.persistence</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="display.html">Affichage texte (<code class="docutils literal notranslate"><span class="pre">bujo.display</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="logger.html">Journalisation (<code class="docutils literal notranslate"><span class="pre">bujo.logger</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="security.html">Sécurité et chiffrement (<code class="docutils literal notranslate"><span class="pre">bujo.security</span></code>)</a></li>
+</ul>
+</li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="../index.html">Documentation overview</a><ul>
+  <li><a href="../api.html">Référence de l’API</a><ul>
+      <li>Previous: <a href="../api.html" title="Chapitre précédent">Référence de l’API</a></li>
+      <li>Next: <a href="models.html" title="Chapitre suivant">Modèles des entrées (<code class="docutils literal notranslate"><span class="pre">bujo.models</span></code>)</a></li>
+  </ul></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &#169;2026, Manohisoa MBELO NDRIAMANAMPY, Joseph KOUTO-MESSAN, Shems BOUDJEBINA.
+      
+      |
+      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 9.1.0</a>
+      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 1.0.0</a>
+      
+      |
+      <a href="../_sources/api/exceptions.rst.txt"
+          rel="nofollow">Page source</a>
+    </div>
+
+    
+
+    
+  </body>
+</html>

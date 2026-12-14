@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+
+<html lang="fr" data-content_root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Organisation du journal (bujo.journal) &#8212; Bullet Journal (bujo)</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=5ecbeea2" />
+    <link rel="stylesheet" type="text/css" href="../_static/basic.css?v=b08954a9" />
+    <link rel="stylesheet" type="text/css" href="../_static/alabaster.css?v=27fed22d" />
+    <script src="../_static/documentation_options.js?v=740f9163"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/translations.js?v=e6b791cb"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Recherche" href="../search.html" />
+    <link rel="next" title="Sauvegarde et export (bujo.persistence)" href="persistence.html" />
+    <link rel="prev" title="Modèles des entrées (bujo.models)" href="models.html" />
+   
+  <link rel="stylesheet" href="../_static/custom.css" type="text/css" />
+  
+
+  
+  
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <section id="module-bujo.journal">
+<span id="organisation-du-journal-bujo-journal"></span><h1>Organisation du journal (<code class="docutils literal notranslate"><span class="pre">bujo.journal</span></code>)<a class="headerlink" href="#module-bujo.journal" title="Lien vers cette rubrique">¶</a></h1>
+<p>Logs, collections, index et classe <code class="docutils literal notranslate"><span class="pre">Journal</span></code> du Bullet Journal.</p>
+<p>Idée principale : le <code class="docutils literal notranslate"><span class="pre">Journal</span></code> est le seul à posséder les entrées
+(dictionnaire <code class="docutils literal notranslate"><span class="pre">entries</span></code>). Les classes <code class="docutils literal notranslate"><span class="pre">DailyLog</span></code>, <code class="docutils literal notranslate"><span class="pre">MonthlyLog</span></code> et
+<code class="docutils literal notranslate"><span class="pre">FutureLog</span></code> sont de simples « vues » : le <code class="docutils literal notranslate"><span class="pre">Journal</span></code> les construit à la
+demande, et on ne les modifie jamais directement.</p>
+<p>Ce module ne configure pas le logging, il écrit seulement dans
+<code class="docutils literal notranslate"><span class="pre">logging.getLogger(__name__)</span></code>. La configuration est dans <code class="docutils literal notranslate"><span class="pre">bujo.logger</span></code>.</p>
+<dl class="py class">
+<dt class="sig sig-object py" id="bujo.journal.DailyLog">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">bujo.journal.</span></span><span class="sig-name descname"><span class="pre">DailyLog</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">log_date</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">date</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entries</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="models.html#bujo.models.Entry" title="bujo.models.Entry"><span class="pre">Entry</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/bujo/journal.html#DailyLog"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.DailyLog" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Bases : <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
+<p>Vue des entrées d’un jour.</p>
+<p>Construit la vue d’un jour.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>log_date</strong> – Jour concerné.</p></li>
+<li><p><strong>entries</strong> – Entrées de ce jour.</p></li>
+</ul>
+</dd>
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.DailyLog.get_pending_tasks">
+<span class="sig-name descname"><span class="pre">get_pending_tasks</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="models.html#bujo.models.Task" title="bujo.models.Task"><span class="pre">Task</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/bujo/journal.html#DailyLog.get_pending_tasks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.DailyLog.get_pending_tasks" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Retourne les tâches encore à faire ce jour-là.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.DailyLog.get_entries_by_type">
+<span class="sig-name descname"><span class="pre">get_entries_by_type</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entry_type</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="models.html#bujo.models.EntryType" title="bujo.models.EntryType"><span class="pre">EntryType</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="models.html#bujo.models.Entry" title="bujo.models.Entry"><span class="pre">Entry</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/bujo/journal.html#DailyLog.get_entries_by_type"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.DailyLog.get_entries_by_type" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Retourne les entrées d’un type donné.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>entry_type</strong> – Type recherché (tâche, événement ou note).</p>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>Les entrées de ce type.</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="bujo.journal.MonthlyLog">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">bujo.journal.</span></span><span class="sig-name descname"><span class="pre">MonthlyLog</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">year</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">month</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entries</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="models.html#bujo.models.Entry" title="bujo.models.Entry"><span class="pre">Entry</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/bujo/journal.html#MonthlyLog"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.MonthlyLog" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Bases : <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
+<p>Vue des entrées d’un mois.</p>
+<p>Construit la vue d’un mois.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>year</strong> – Année.</p></li>
+<li><p><strong>month</strong> – Mois, de 1 à 12.</p></li>
+<li><p><strong>entries</strong> – Entrées de ce mois.</p></li>
+</ul>
+</dd>
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.MonthlyLog.get_all_entries">
+<span class="sig-name descname"><span class="pre">get_all_entries</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="models.html#bujo.models.Entry" title="bujo.models.Entry"><span class="pre">Entry</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/bujo/journal.html#MonthlyLog.get_all_entries"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.MonthlyLog.get_all_entries" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Retourne toutes les entrées du mois.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.MonthlyLog.get_pending_tasks">
+<span class="sig-name descname"><span class="pre">get_pending_tasks</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="models.html#bujo.models.Task" title="bujo.models.Task"><span class="pre">Task</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/bujo/journal.html#MonthlyLog.get_pending_tasks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.MonthlyLog.get_pending_tasks" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Retourne les tâches encore à faire dans le mois.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.MonthlyLog.get_daily_logs">
+<span class="sig-name descname"><span class="pre">get_daily_logs</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">date</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="#bujo.journal.DailyLog" title="bujo.journal.DailyLog"><span class="pre">DailyLog</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/bujo/journal.html#MonthlyLog.get_daily_logs"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.MonthlyLog.get_daily_logs" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Regroupe les entrées du mois jour par jour.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Renvoie<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Un dictionnaire <code class="docutils literal notranslate"><span class="pre">date</span> <span class="pre">-&gt;</span> <span class="pre">DailyLog</span></code>, trié par date. Seuls les
+jours qui ont des entrées apparaissent.</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="bujo.journal.FutureLog">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">bujo.journal.</span></span><span class="sig-name descname"><span class="pre">FutureLog</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">months</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="models.html#bujo.models.Entry" title="bujo.models.Entry"><span class="pre">Entry</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/bujo/journal.html#FutureLog"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.FutureLog" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Bases : <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
+<p>Vue des entrées des mois à venir.</p>
+<p>Construit le Future Log.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>months</strong> – Dictionnaire <code class="docutils literal notranslate"><span class="pre">(année,</span> <span class="pre">mois)</span> <span class="pre">-&gt;</span> <span class="pre">liste</span> <span class="pre">d'entrées</span></code>.</p>
+</dd>
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.FutureLog.get_entries_for_month">
+<span class="sig-name descname"><span class="pre">get_entries_for_month</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">year</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">month</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="models.html#bujo.models.Entry" title="bujo.models.Entry"><span class="pre">Entry</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/bujo/journal.html#FutureLog.get_entries_for_month"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.FutureLog.get_entries_for_month" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Retourne les entrées d’un mois (liste vide s’il n’y en a pas).</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.FutureLog.get_months">
+<span class="sig-name descname"><span class="pre">get_months</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/bujo/journal.html#FutureLog.get_months"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.FutureLog.get_months" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Retourne les mois présents, du plus proche au plus lointain.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="bujo.journal.Collection">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">bujo.journal.</span></span><span class="sig-name descname"><span class="pre">Collection</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">description</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/bujo/journal.html#Collection"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Collection" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Bases : <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
+<p>Page thématique libre (courses, lectures, etc.).</p>
+<p>Crée une collection.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name</strong> – Nom de la collection (les espaces autour sont retirés).</p></li>
+<li><p><strong>description</strong> – Description facultative.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Lève<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EmptyNameError" title="bujo.exceptions.EmptyNameError"><strong>EmptyNameError</strong></a> – Si le nom est vide.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="bujo.journal.Index">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">bujo.journal.</span></span><span class="sig-name descname"><span class="pre">Index</span></span><a class="reference internal" href="../_modules/bujo/journal.html#Index"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Index" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Bases : <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
+<p>Table des matières du journal.</p>
+<p>Crée un index vide.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Index.register">
+<span class="sig-name descname"><span class="pre">register</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">location</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Index.register"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Index.register" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Ajoute (ou remplace) une référence.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>label</strong> – Libellé affiché dans l’index.</p></li>
+<li><p><strong>location</strong> – Ce que désigne le libellé.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Lève<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EmptyNameError" title="bujo.exceptions.EmptyNameError"><strong>EmptyNameError</strong></a> – Si le libellé ou l’emplacement est vide.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Index.unregister">
+<span class="sig-name descname"><span class="pre">unregister</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">label</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Index.unregister"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Index.unregister" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Retire une référence. Ne fait rien si elle n’existe pas.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Index.list_all">
+<span class="sig-name descname"><span class="pre">list_all</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Index.list_all"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Index.list_all" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Retourne les références <code class="docutils literal notranslate"><span class="pre">(libellé,</span> <span class="pre">emplacement)</span></code>, triées.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="bujo.journal.Journal">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">bujo.journal.</span></span><span class="sig-name descname"><span class="pre">Journal</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'Mon</span> <span class="pre">Bullet</span> <span class="pre">Journal'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">clock</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Callable[[]</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">~datetime.date]</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;built-in</span> <span class="pre">method</span> <span class="pre">today</span> <span class="pre">of</span> <span class="pre">type</span> <span class="pre">object&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/bujo/journal.html#Journal"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Bases : <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
+<p>Bullet Journal : possède les entrées et les collections.</p>
+<p>Crée un journal vide.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>title</strong> – Titre du journal.</p></li>
+<li><p><strong>clock</strong> – Fonction qui donne la date du jour. Dans les tests, on
+lui passe une fonction qui retourne toujours la même date.</p></li>
+</ul>
+</dd>
+</dl>
+<dl class="py property">
+<dt class="sig sig-object py" id="bujo.journal.Journal.today">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">today</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">date</span></span><a class="headerlink" href="#bujo.journal.Journal.today" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Date du jour selon l’horloge du journal.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.add_task">
+<span class="sig-name descname"><span class="pre">add_task</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">description</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log_date</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">date</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">signifier</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="models.html#bujo.models.Signifier" title="bujo.models.Signifier"><span class="pre">Signifier</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">Signifier.NONE</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">collection</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="models.html#bujo.models.Task" title="bujo.models.Task"><span class="pre">Task</span></a></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.add_task"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.add_task" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Ajoute une tâche.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name</strong> – Nom de la tâche.</p></li>
+<li><p><strong>description</strong> – Détails facultatifs.</p></li>
+<li><p><strong>log_date</strong> – Jour du log (aujourd’hui par défaut).</p></li>
+<li><p><strong>signifier</strong> – Signifiant éventuel.</p></li>
+<li><p><strong>collection</strong> – Nom d’une collection qui existe déjà.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>La tâche créée, à l’état <code class="docutils literal notranslate"><span class="pre">TODO</span></code>.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EmptyNameError" title="bujo.exceptions.EmptyNameError"><strong>EmptyNameError</strong></a> – Si le nom est vide.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.InvalidDateError" title="bujo.exceptions.InvalidDateError"><strong>InvalidDateError</strong></a> – Si la date est invalide.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.CollectionError" title="bujo.exceptions.CollectionError"><strong>CollectionError</strong></a> – Si la collection n’existe pas.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.add_event">
+<span class="sig-name descname"><span class="pre">add_event</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">event_date</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">date</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">description</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">event_time</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">time</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">signifier</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="models.html#bujo.models.Signifier" title="bujo.models.Signifier"><span class="pre">Signifier</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">Signifier.NONE</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">collection</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="models.html#bujo.models.Event" title="bujo.models.Event"><span class="pre">Event</span></a></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.add_event"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.add_event" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Ajoute un événement, rangé dans le log de sa date.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name</strong> – Nom de l’événement.</p></li>
+<li><p><strong>event_date</strong> – Date de l’événement.</p></li>
+<li><p><strong>description</strong> – Détails facultatifs.</p></li>
+<li><p><strong>event_time</strong> – Heure facultative.</p></li>
+<li><p><strong>signifier</strong> – Signifiant éventuel.</p></li>
+<li><p><strong>collection</strong> – Nom d’une collection qui existe déjà.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>L’événement créé.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EmptyNameError" title="bujo.exceptions.EmptyNameError"><strong>EmptyNameError</strong></a> – Si le nom est vide.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.InvalidDateError" title="bujo.exceptions.InvalidDateError"><strong>InvalidDateError</strong></a> – Si la date ou l’heure est invalide.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.CollectionError" title="bujo.exceptions.CollectionError"><strong>CollectionError</strong></a> – Si la collection n’existe pas.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.add_note">
+<span class="sig-name descname"><span class="pre">add_note</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">description</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log_date</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">date</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">signifier</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="models.html#bujo.models.Signifier" title="bujo.models.Signifier"><span class="pre">Signifier</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">Signifier.NONE</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">collection</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="models.html#bujo.models.Note" title="bujo.models.Note"><span class="pre">Note</span></a></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.add_note"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.add_note" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Ajoute une note.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name</strong> – Nom de la note.</p></li>
+<li><p><strong>description</strong> – Détails facultatifs.</p></li>
+<li><p><strong>log_date</strong> – Jour du log (aujourd’hui par défaut).</p></li>
+<li><p><strong>signifier</strong> – Signifiant éventuel.</p></li>
+<li><p><strong>collection</strong> – Nom d’une collection qui existe déjà.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>La note créée.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EmptyNameError" title="bujo.exceptions.EmptyNameError"><strong>EmptyNameError</strong></a> – Si le nom est vide.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.InvalidDateError" title="bujo.exceptions.InvalidDateError"><strong>InvalidDateError</strong></a> – Si la date est invalide.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.CollectionError" title="bujo.exceptions.CollectionError"><strong>CollectionError</strong></a> – Si la collection n’existe pas.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.get_entry">
+<span class="sig-name descname"><span class="pre">get_entry</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entry_id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="models.html#bujo.models.Entry" title="bujo.models.Entry"><span class="pre">Entry</span></a></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.get_entry"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.get_entry" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Retourne une entrée à partir de son identifiant.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>entry_id</strong> – Identifiant unique de l’entrée.</p>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>L’entrée correspondante.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EntryNotFoundError" title="bujo.exceptions.EntryNotFoundError"><strong>EntryNotFoundError</strong></a> – Si l’identifiant est inconnu.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.get_pending_tasks">
+<span class="sig-name descname"><span class="pre">get_pending_tasks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">log_date</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">date</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="models.html#bujo.models.Task" title="bujo.models.Task"><span class="pre">Task</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.get_pending_tasks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.get_pending_tasks" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Retourne les tâches encore à faire.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>log_date</strong> – Si elle est donnée, ne garde que les tâches de ce jour.</p>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>Les tâches <code class="docutils literal notranslate"><span class="pre">TODO</span></code>, triées par date puis par création.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="exceptions.html#bujo.exceptions.InvalidDateError" title="bujo.exceptions.InvalidDateError"><strong>InvalidDateError</strong></a> – Si <code class="docutils literal notranslate"><span class="pre">log_date</span></code> n’est pas une date.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.find_by_name">
+<span class="sig-name descname"><span class="pre">find_by_name</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="models.html#bujo.models.Entry" title="bujo.models.Entry"><span class="pre">Entry</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.find_by_name"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.find_by_name" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Retourne les entrées portant ce nom (majuscules ignorées).</p>
+<p>C’est seulement une facilité : la référence reste l’identifiant.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>name</strong> – Nom recherché.</p>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>Les entrées qui portent exactement ce nom.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.complete_task">
+<span class="sig-name descname"><span class="pre">complete_task</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entry_id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="models.html#bujo.models.Task" title="bujo.models.Task"><span class="pre">Task</span></a></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.complete_task"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.complete_task" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Termine une tâche.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>entry_id</strong> – Identifiant de la tâche.</p>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>La tâche terminée.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EntryNotFoundError" title="bujo.exceptions.EntryNotFoundError"><strong>EntryNotFoundError</strong></a> – Si l’identifiant est inconnu.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.InvalidStateTransitionError" title="bujo.exceptions.InvalidStateTransitionError"><strong>InvalidStateTransitionError</strong></a> – Si l’entrée n’est pas une tâche
+    à faire.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.abandon_task">
+<span class="sig-name descname"><span class="pre">abandon_task</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entry_id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="models.html#bujo.models.Task" title="bujo.models.Task"><span class="pre">Task</span></a></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.abandon_task"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.abandon_task" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Abandonne une tâche.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>entry_id</strong> – Identifiant de la tâche.</p>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>La tâche abandonnée.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EntryNotFoundError" title="bujo.exceptions.EntryNotFoundError"><strong>EntryNotFoundError</strong></a> – Si l’identifiant est inconnu.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.InvalidStateTransitionError" title="bujo.exceptions.InvalidStateTransitionError"><strong>InvalidStateTransitionError</strong></a> – Si l’entrée n’est pas une tâche
+    à faire.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.delete_entry">
+<span class="sig-name descname"><span class="pre">delete_entry</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entry_id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.delete_entry"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.delete_entry" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Supprime une entrée.</p>
+<p>Si l’entrée était liée à une autre tâche par une migration, le
+lien de cette autre tâche est remis à <code class="docutils literal notranslate"><span class="pre">None</span></code>, pour qu’il ne
+pointe pas vers un identifiant qui n’existe plus.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>entry_id</strong> – Identifiant de l’entrée.</p>
+</dd>
+<dt class="field-even">Lève<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EntryNotFoundError" title="bujo.exceptions.EntryNotFoundError"><strong>EntryNotFoundError</strong></a> – Si l’identifiant est inconnu.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.update_entry">
+<span class="sig-name descname"><span class="pre">update_entry</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entry_id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">description</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">signifier</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="models.html#bujo.models.Signifier" title="bujo.models.Signifier"><span class="pre">Signifier</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">Signifier.NONE</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">event_time</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">time</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="models.html#bujo.models.Entry" title="bujo.models.Entry"><span class="pre">Entry</span></a></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.update_entry"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.update_entry" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Modifie le nom, la description et le signifiant d’une entrée.</p>
+<p>Les paramètres décrivent le <strong>nouvel état complet</strong> de ces champs.
+L’identifiant, la date du log, la collection et l’état d’une
+tâche ne changent pas (pour changer de jour, on migre la tâche).</p>
+<p>Tout est vérifié avant la première modification : en cas d’erreur,
+l’entrée reste exactement comme avant.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>entry_id</strong> – Identifiant de l’entrée.</p></li>
+<li><p><strong>name</strong> – Nouveau nom (les espaces autour sont retirés).</p></li>
+<li><p><strong>description</strong> – Nouvelle description (vide pour l’effacer).</p></li>
+<li><p><strong>signifier</strong> – Nouveau signifiant.</p></li>
+<li><p><strong>event_time</strong> – Nouvelle heure, pour un événement seulement
+(<code class="docutils literal notranslate"><span class="pre">None</span></code> retire l’heure).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>L’entrée modifiée.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EntryNotFoundError" title="bujo.exceptions.EntryNotFoundError"><strong>EntryNotFoundError</strong></a> – Si l’identifiant est inconnu.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EmptyNameError" title="bujo.exceptions.EmptyNameError"><strong>EmptyNameError</strong></a> – Si le nouveau nom est vide.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.InvalidDateError" title="bujo.exceptions.InvalidDateError"><strong>InvalidDateError</strong></a> – Si l’heure est invalide, ou si une heure est
+    donnée pour une entrée qui n’est pas un événement.</p></li>
+<li><p><strong>ValueError</strong> – Si <code class="docutils literal notranslate"><span class="pre">signifier</span></code> n’est pas un <code class="docutils literal notranslate"><span class="pre">Signifier</span></code>.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.migrate_task_to_day">
+<span class="sig-name descname"><span class="pre">migrate_task_to_day</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entry_id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">target_date</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">date</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="models.html#bujo.models.Task" title="bujo.models.Task"><span class="pre">Task</span></a></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.migrate_task_to_day"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.migrate_task_to_day" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Migre une tâche vers un jour postérieur.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>entry_id</strong> – Identifiant de la tâche.</p></li>
+<li><p><strong>target_date</strong> – Jour cible, strictement après le jour de la tâche.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>La nouvelle tâche <code class="docutils literal notranslate"><span class="pre">TODO</span></code>, créée à la date cible.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EntryNotFoundError" title="bujo.exceptions.EntryNotFoundError"><strong>EntryNotFoundError</strong></a> – Si l’identifiant est inconnu.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.InvalidDateError" title="bujo.exceptions.InvalidDateError"><strong>InvalidDateError</strong></a> – Si la date cible n’est pas postérieure.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.InvalidStateTransitionError" title="bujo.exceptions.InvalidStateTransitionError"><strong>InvalidStateTransitionError</strong></a> – Si l’entrée n’est pas une tâche
+    à faire.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.migrate_task_to_month">
+<span class="sig-name descname"><span class="pre">migrate_task_to_month</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entry_id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">target_year</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">target_month</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="models.html#bujo.models.Task" title="bujo.models.Task"><span class="pre">Task</span></a></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.migrate_task_to_month"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.migrate_task_to_month" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Migre une tâche vers un mois postérieur.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>entry_id</strong> – Identifiant de la tâche.</p></li>
+<li><p><strong>target_year</strong> – Année cible.</p></li>
+<li><p><strong>target_month</strong> – Mois cible, de 1 à 12.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>La nouvelle tâche <code class="docutils literal notranslate"><span class="pre">TODO</span></code>, datée du 1er du mois cible.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EntryNotFoundError" title="bujo.exceptions.EntryNotFoundError"><strong>EntryNotFoundError</strong></a> – Si l’identifiant est inconnu.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.InvalidDateError" title="bujo.exceptions.InvalidDateError"><strong>InvalidDateError</strong></a> – Si le mois est invalide ou n’est pas
+    postérieur au mois de la tâche.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.InvalidStateTransitionError" title="bujo.exceptions.InvalidStateTransitionError"><strong>InvalidStateTransitionError</strong></a> – Si l’entrée n’est pas une tâche
+    à faire.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.schedule_task_to_future">
+<span class="sig-name descname"><span class="pre">schedule_task_to_future</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entry_id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">target_year</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">target_month</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="models.html#bujo.models.Task" title="bujo.models.Task"><span class="pre">Task</span></a></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.schedule_task_to_future"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.schedule_task_to_future" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Planifie une tâche dans le Future Log.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>entry_id</strong> – Identifiant de la tâche.</p></li>
+<li><p><strong>target_year</strong> – Année cible.</p></li>
+<li><p><strong>target_month</strong> – Mois cible, de 1 à 12.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>La nouvelle tâche <code class="docutils literal notranslate"><span class="pre">TODO</span></code>, datée du 1er du mois cible.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EntryNotFoundError" title="bujo.exceptions.EntryNotFoundError"><strong>EntryNotFoundError</strong></a> – Si l’identifiant est inconnu.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.InvalidDateError" title="bujo.exceptions.InvalidDateError"><strong>InvalidDateError</strong></a> – Si le mois est invalide ou n’est pas
+    postérieur au mois courant.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.InvalidStateTransitionError" title="bujo.exceptions.InvalidStateTransitionError"><strong>InvalidStateTransitionError</strong></a> – Si l’entrée n’est pas une tâche
+    à faire.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.migrate_day">
+<span class="sig-name descname"><span class="pre">migrate_day</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">source</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">date</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">target</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">date</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="models.html#bujo.models.Task" title="bujo.models.Task"><span class="pre">Task</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.migrate_day"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.migrate_day" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Migre toutes les tâches <code class="docutils literal notranslate"><span class="pre">TODO</span></code> d’un jour.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>source</strong> – Jour à vider.</p></li>
+<li><p><strong>target</strong> – Jour cible (le lendemain par défaut).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>Les nouvelles tâches créées (liste vide s’il n’y en a pas).</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="exceptions.html#bujo.exceptions.InvalidDateError" title="bujo.exceptions.InvalidDateError"><strong>InvalidDateError</strong></a> – Si une date est invalide ou si la cible
+    n’est pas postérieure à la source.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.migrate_month">
+<span class="sig-name descname"><span class="pre">migrate_month</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">year</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">month</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="models.html#bujo.models.Task" title="bujo.models.Task"><span class="pre">Task</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.migrate_month"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.migrate_month" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Migre toutes les tâches <code class="docutils literal notranslate"><span class="pre">TODO</span></code> d’un mois vers le mois suivant.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>year</strong> – Année du mois à vider.</p></li>
+<li><p><strong>month</strong> – Mois à vider, de 1 à 12.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>Les nouvelles tâches, datées du 1er du mois suivant.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="exceptions.html#bujo.exceptions.InvalidDateError" title="bujo.exceptions.InvalidDateError"><strong>InvalidDateError</strong></a> – Si l’année ou le mois est invalide.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.get_daily_log">
+<span class="sig-name descname"><span class="pre">get_daily_log</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">log_date</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">date</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#bujo.journal.DailyLog" title="bujo.journal.DailyLog"><span class="pre">DailyLog</span></a></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.get_daily_log"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.get_daily_log" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Construit le log d’un jour.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>log_date</strong> – Jour demandé.</p>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>La vue du jour (elle peut être vide).</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="exceptions.html#bujo.exceptions.InvalidDateError" title="bujo.exceptions.InvalidDateError"><strong>InvalidDateError</strong></a> – Si <code class="docutils literal notranslate"><span class="pre">log_date</span></code> n’est pas une date.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.get_monthly_log">
+<span class="sig-name descname"><span class="pre">get_monthly_log</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">year</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">month</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#bujo.journal.MonthlyLog" title="bujo.journal.MonthlyLog"><span class="pre">MonthlyLog</span></a></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.get_monthly_log"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.get_monthly_log" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Construit le log d’un mois.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>year</strong> – Année.</p></li>
+<li><p><strong>month</strong> – Mois, de 1 à 12.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>La vue du mois (elle peut être vide).</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="exceptions.html#bujo.exceptions.InvalidDateError" title="bujo.exceptions.InvalidDateError"><strong>InvalidDateError</strong></a> – Si l’année ou le mois est invalide.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.get_future_log">
+<span class="sig-name descname"><span class="pre">get_future_log</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#bujo.journal.FutureLog" title="bujo.journal.FutureLog"><span class="pre">FutureLog</span></a></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.get_future_log"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.get_future_log" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Construit le Future Log.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Renvoie<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Les entrées des mois situés après le mois courant, regroupées
+par mois.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.create_collection">
+<span class="sig-name descname"><span class="pre">create_collection</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">description</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#bujo.journal.Collection" title="bujo.journal.Collection"><span class="pre">Collection</span></a></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.create_collection"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.create_collection" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Crée une collection et l’inscrit dans l’index.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name</strong> – Nom de la collection.</p></li>
+<li><p><strong>description</strong> – Description facultative.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>La collection créée.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EmptyNameError" title="bujo.exceptions.EmptyNameError"><strong>EmptyNameError</strong></a> – Si le nom est vide.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.CollectionError" title="bujo.exceptions.CollectionError"><strong>CollectionError</strong></a> – Si le nom est déjà pris.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.add_to_collection">
+<span class="sig-name descname"><span class="pre">add_to_collection</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entry_id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.add_to_collection"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.add_to_collection" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Range une entrée dans une collection.</p>
+<p>Une entrée appartient à une seule collection au maximum : si elle
+en avait déjà une, elle est déplacée.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>entry_id</strong> – Identifiant de l’entrée.</p></li>
+<li><p><strong>name</strong> – Nom de la collection.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Lève<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EntryNotFoundError" title="bujo.exceptions.EntryNotFoundError"><strong>EntryNotFoundError</strong></a> – Si l’identifiant est inconnu.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.CollectionError" title="bujo.exceptions.CollectionError"><strong>CollectionError</strong></a> – Si la collection n’existe pas.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.remove_from_collection">
+<span class="sig-name descname"><span class="pre">remove_from_collection</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entry_id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.remove_from_collection"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.remove_from_collection" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Sort une entrée de sa collection (rien ne se passe si elle n’en a pas).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>entry_id</strong> – Identifiant de l’entrée.</p>
+</dd>
+<dt class="field-even">Lève<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EntryNotFoundError" title="bujo.exceptions.EntryNotFoundError"><strong>EntryNotFoundError</strong></a> – Si l’identifiant est inconnu.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.get_collection_entries">
+<span class="sig-name descname"><span class="pre">get_collection_entries</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="models.html#bujo.models.Entry" title="bujo.models.Entry"><span class="pre">Entry</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.get_collection_entries"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.get_collection_entries" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Retourne les entrées d’une collection.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>name</strong> – Nom de la collection.</p>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>Les entrées, triées par date puis par création.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="exceptions.html#bujo.exceptions.CollectionError" title="bujo.exceptions.CollectionError"><strong>CollectionError</strong></a> – Si la collection n’existe pas.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.delete_collection">
+<span class="sig-name descname"><span class="pre">delete_collection</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.delete_collection"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.delete_collection" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Supprime une collection. Ses entrées sont conservées.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>name</strong> – Nom de la collection.</p>
+</dd>
+<dt class="field-even">Lève<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="exceptions.html#bujo.exceptions.CollectionError" title="bujo.exceptions.CollectionError"><strong>CollectionError</strong></a> – Si la collection n’existe pas.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.search">
+<span class="sig-name descname"><span class="pre">search</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">query</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">entry_type</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="models.html#bujo.models.EntryType" title="bujo.models.EntryType"><span class="pre">EntryType</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">status</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="models.html#bujo.models.TaskStatus" title="bujo.models.TaskStatus"><span class="pre">TaskStatus</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">signifier</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="models.html#bujo.models.Signifier" title="bujo.models.Signifier"><span class="pre">Signifier</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">start_date</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">date</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">end_date</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">date</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="models.html#bujo.models.Entry" title="bujo.models.Entry"><span class="pre">Entry</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.search"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.search" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Recherche des entrées. Les filtres se combinent (ET logique).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>query</strong> – Texte cherché dans le nom et la description, sans tenir
+compte de la casse.</p></li>
+<li><p><strong>entry_type</strong> – Type d’entrée voulu.</p></li>
+<li><p><strong>status</strong> – État de tâche voulu. Ce filtre ne concerne que les
+tâches : quand il est donné, les événements et les notes
+n’apparaissent pas dans les résultats.</p></li>
+<li><p><strong>signifier</strong> – Signifiant voulu.</p></li>
+<li><p><strong>start_date</strong> – Premier jour inclus.</p></li>
+<li><p><strong>end_date</strong> – Dernier jour inclus.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>Les entrées trouvées, triées par <code class="docutils literal notranslate"><span class="pre">log_date</span></code> puis <code class="docutils literal notranslate"><span class="pre">created_at</span></code>.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="exceptions.html#bujo.exceptions.InvalidDateError" title="bujo.exceptions.InvalidDateError"><strong>InvalidDateError</strong></a> – Si une date est invalide ou si <code class="docutils literal notranslate"><span class="pre">start_date</span></code>
+    est après <code class="docutils literal notranslate"><span class="pre">end_date</span></code>.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.to_dict">
+<span class="sig-name descname"><span class="pre">to_dict</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.to_dict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.to_dict" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Transforme le journal en dictionnaire compatible JSON.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Renvoie<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Un dictionnaire au format décrit dans <code class="docutils literal notranslate"><span class="pre">CONTRAT.md</span></code>.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.journal.Journal.from_dict">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_dict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="pre">data:</span> <span class="pre">dict[str,</span> <span class="pre">~typing.Any],</span> <span class="pre">clock:</span> <span class="pre">~collections.abc.Callable[[],</span> <span class="pre">~datetime.date]</span> <span class="pre">=</span> <span class="pre">&lt;built-in</span> <span class="pre">method</span> <span class="pre">today</span> <span class="pre">of</span> <span class="pre">type</span> <span class="pre">object&gt;</span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#bujo.journal.Journal" title="bujo.journal.Journal"><span class="pre">Journal</span></a></span></span><a class="reference internal" href="../_modules/bujo/journal.html#Journal.from_dict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.journal.Journal.from_dict" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Reconstruit un journal à partir d’un dictionnaire.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> – Dictionnaire produit par <code class="docutils literal notranslate"><span class="pre">to_dict</span></code> (ou lu dans un JSON).</p></li>
+<li><p><strong>clock</strong> – Horloge du nouveau journal.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>Le journal reconstruit.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="exceptions.html#bujo.exceptions.PersistenceError" title="bujo.exceptions.PersistenceError"><strong>PersistenceError</strong></a> – Si les données sont invalides : mauvais
+    type, clé manquante, version inconnue, entrée corrompue,
+    identifiant en double ou collection inconnue.</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+</section>
+
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+<h1 class="logo"><a href="../index.html">Bullet Journal (bujo)</a></h1>
+
+
+
+
+
+
+
+
+
+<search id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">Sommaire</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../utilisation.html">Utilisation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../interface.html">Interface graphique</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">Référence de l’API</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="exceptions.html">Exceptions métier (<code class="docutils literal notranslate"><span class="pre">bujo.exceptions</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models.html">Modèles des entrées (<code class="docutils literal notranslate"><span class="pre">bujo.models</span></code>)</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">Organisation du journal (<code class="docutils literal notranslate"><span class="pre">bujo.journal</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="persistence.html">Sauvegarde et export (<code class="docutils literal notranslate"><span class="pre">bujo.persistence</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="display.html">Affichage texte (<code class="docutils literal notranslate"><span class="pre">bujo.display</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="logger.html">Journalisation (<code class="docutils literal notranslate"><span class="pre">bujo.logger</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="security.html">Sécurité et chiffrement (<code class="docutils literal notranslate"><span class="pre">bujo.security</span></code>)</a></li>
+</ul>
+</li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="../index.html">Documentation overview</a><ul>
+  <li><a href="../api.html">Référence de l’API</a><ul>
+      <li>Previous: <a href="models.html" title="Chapitre précédent">Modèles des entrées (<code class="docutils literal notranslate"><span class="pre">bujo.models</span></code>)</a></li>
+      <li>Next: <a href="persistence.html" title="Chapitre suivant">Sauvegarde et export (<code class="docutils literal notranslate"><span class="pre">bujo.persistence</span></code>)</a></li>
+  </ul></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &#169;2026, Manohisoa MBELO NDRIAMANAMPY, Joseph KOUTO-MESSAN, Shems BOUDJEBINA.
+      
+      |
+      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 9.1.0</a>
+      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 1.0.0</a>
+      
+      |
+      <a href="../_sources/api/journal.rst.txt"
+          rel="nofollow">Page source</a>
+    </div>
+
+    
+
+    
+  </body>
+</html>

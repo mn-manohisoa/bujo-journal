@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+
+<html lang="fr" data-content_root="../../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>bujo.security &#8212; Bullet Journal (bujo)</title>
+    <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=5ecbeea2" />
+    <link rel="stylesheet" type="text/css" href="../../_static/basic.css?v=b08954a9" />
+    <link rel="stylesheet" type="text/css" href="../../_static/alabaster.css?v=27fed22d" />
+    <script src="../../_static/documentation_options.js?v=a1a25f23"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../_static/translations.js?v=e6b791cb"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Recherche" href="../../search.html" />
+   
+  <link rel="stylesheet" href="../../_static/custom.css" type="text/css" />
+  
+
+  
+  
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <h1>Code source de bujo.security</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;Authentification multi-utilisateurs et chiffrement des journaux Bullet Journal.</span>
+
+<span class="sd">Idée principale : chaque utilisateur possède un sel aléatoire unique et une</span>
+<span class="sd">empreinte dérivée par ``PBKDF2-HMAC-SHA256`` (600 000 itérations). La clé de</span>
+<span class="sd">chiffrement symétrique (``Fernet``) est dérivée à la volée depuis le mot de</span>
+<span class="sd">passe : elle n&#39;est jamais enregistrée sur disque.</span>
+
+<span class="sd">Example:</span>
+<span class="sd">    Enregistrement d&#39;un utilisateur et rechargement de son journal chiffré::</span>
+
+<span class="sd">        from bujo.security import UserStore</span>
+
+<span class="sd">        store = UserStore(&quot;./donnees_utilisateurs&quot;)</span>
+<span class="sd">        journal = store.register_user(&quot;alice&quot;, &quot;MotDePasseFort!&quot;)</span>
+<span class="sd">        journal.add_task(&quot;Préparer la soutenance&quot;)</span>
+<span class="sd">        store.save_user_journal(&quot;alice&quot;, &quot;MotDePasseFort!&quot;, journal)</span>
+<span class="sd">        restored = store.authenticate(&quot;alice&quot;, &quot;MotDePasseFort!&quot;)</span>
+<span class="sd">&quot;&quot;&quot;</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">base64</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">hmac</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">cryptography.fernet</span><span class="w"> </span><span class="kn">import</span> <span class="n">Fernet</span><span class="p">,</span> <span class="n">InvalidToken</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">bujo.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">AuthenticationError</span><span class="p">,</span> <span class="n">PersistenceError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">bujo.journal</span><span class="w"> </span><span class="kn">import</span> <span class="n">Journal</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">bujo.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">validate_name</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+<span class="c1"># Paramètres cryptographiques (recommandations OWASP pour PBKDF2-HMAC-SHA256).</span>
+<span class="n">_PBKDF2_ITERATIONS</span> <span class="o">=</span> <span class="mi">600_000</span>
+<span class="n">_SALT_SIZE</span> <span class="o">=</span> <span class="mi">16</span>
+
+<span class="c1">#: Longueur minimale d&#39;un mot de passe lors de la création d&#39;un compte.</span>
+<span class="n">MIN_PASSWORD_LENGTH</span> <span class="o">=</span> <span class="mi">8</span>
+
+<span class="c1"># L&#39;identifiant sert aussi de nom de fichier : seuls des caractères sans</span>
+<span class="c1"># danger sont acceptés (pas de « / », de « .. » ni d&#39;accents).</span>
+<span class="n">_USERNAME_PATTERN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;[A-Za-z0-9_-]{1,32}&quot;</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="validate_username">
+<a class="viewcode-back" href="../../api/security.html#bujo.security.validate_username">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">validate_username</span><span class="p">(</span><span class="n">username</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Nettoie et contrôle un identifiant d&#39;utilisateur.</span>
+
+<span class="sd">    L&#39;identifiant donne son nom au fichier du journal chiffré : il ne doit</span>
+<span class="sd">    donc pas permettre d&#39;écrire en dehors du dossier des utilisateurs.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        username: Identifiant saisi.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        L&#39;identifiant sans espaces en début et fin.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        EmptyNameError: Si l&#39;identifiant est vide.</span>
+<span class="sd">        AuthenticationError: S&#39;il contient autre chose que des lettres non</span>
+<span class="sd">            accentuées, des chiffres, « - » ou « _ », ou s&#39;il dépasse</span>
+<span class="sd">            32 caractères.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">clean_user</span> <span class="o">=</span> <span class="n">validate_name</span><span class="p">(</span><span class="n">username</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_USERNAME_PATTERN</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">clean_user</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">AuthenticationError</span><span class="p">(</span>
+            <span class="s2">&quot;L&#39;identifiant ne peut contenir que des lettres sans accent, des &quot;</span>
+            <span class="s2">&quot;chiffres, « - » et « _ » (32 caractères au plus).&quot;</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">clean_user</span></div>
+
+
+
+<span class="c1"># ----------------------------------------------------------------------</span>
+<span class="c1"># Dérivation de clé et vérification des mots de passe</span>
+<span class="c1"># ----------------------------------------------------------------------</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_derive_key_bytes</span><span class="p">(</span><span class="n">password</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">salt</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bytes</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Dérive 32 octets depuis un mot de passe et un sel via PBKDF2-HMAC-SHA256.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        password: Mot de passe en clair.</span>
+<span class="sd">        salt: Sel binaire aléatoire.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Une clé brute de 32 octets.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        AuthenticationError: Si le mot de passe est vide ou n&#39;est pas une chaîne.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">password</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">password</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">AuthenticationError</span><span class="p">(</span><span class="s2">&quot;Le mot de passe ne peut pas être vide.&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">pbkdf2_hmac</span><span class="p">(</span>
+        <span class="s2">&quot;sha256&quot;</span><span class="p">,</span>
+        <span class="n">password</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">&quot;utf-8&quot;</span><span class="p">),</span>
+        <span class="n">salt</span><span class="p">,</span>
+        <span class="n">_PBKDF2_ITERATIONS</span><span class="p">,</span>
+        <span class="n">dklen</span><span class="o">=</span><span class="mi">32</span><span class="p">,</span>
+    <span class="p">)</span>
+
+
+<div class="viewcode-block" id="hash_password">
+<a class="viewcode-back" href="../../api/security.html#bujo.security.hash_password">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">hash_password</span><span class="p">(</span><span class="n">password</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">salt</span><span class="p">:</span> <span class="nb">bytes</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Calcule l&#39;empreinte PBKDF2 d&#39;un mot de passe avec un sel aléatoire.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        password: Mot de passe en clair.</span>
+<span class="sd">        salt: Sel binaire facultatif (généré aléatoirement si absent).</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Un couple ``(salt_hex, hash_hex)`` prêt à être enregistré en JSON.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        AuthenticationError: Si le mot de passe est vide.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">actual_salt</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">urandom</span><span class="p">(</span><span class="n">_SALT_SIZE</span><span class="p">)</span> <span class="k">if</span> <span class="n">salt</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">salt</span>
+    <span class="n">derived</span> <span class="o">=</span> <span class="n">_derive_key_bytes</span><span class="p">(</span><span class="n">password</span><span class="p">,</span> <span class="n">actual_salt</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">actual_salt</span><span class="o">.</span><span class="n">hex</span><span class="p">(),</span> <span class="n">derived</span><span class="o">.</span><span class="n">hex</span><span class="p">()</span></div>
+
+
+
+<div class="viewcode-block" id="verify_password">
+<a class="viewcode-back" href="../../api/security.html#bujo.security.verify_password">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">verify_password</span><span class="p">(</span><span class="n">password</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">salt_hex</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">expected_hash_hex</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Vérifie un mot de passe en temps constant contre une empreinte enregistrée.</span>
+
+<span class="sd">    Utilise ``hmac.compare_digest`` pour éviter les attaques temporelles</span>
+<span class="sd">    (timing attacks) lors de la comparaison des empreintes.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        password: Mot de passe saisi lors de la connexion.</span>
+<span class="sd">        salt_hex: Sel hexadécimal enregistré.</span>
+<span class="sd">        expected_hash_hex: Empreinte hexadécimale attendue.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        ``True`` si le mot de passe correspond, ``False`` sinon.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">password</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">password</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">salt</span> <span class="o">=</span> <span class="nb">bytes</span><span class="o">.</span><span class="n">fromhex</span><span class="p">(</span><span class="n">salt_hex</span><span class="p">)</span>
+    <span class="n">computed</span> <span class="o">=</span> <span class="n">_derive_key_bytes</span><span class="p">(</span><span class="n">password</span><span class="p">,</span> <span class="n">salt</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">hmac</span><span class="o">.</span><span class="n">compare_digest</span><span class="p">(</span><span class="n">computed</span><span class="p">,</span> <span class="nb">bytes</span><span class="o">.</span><span class="n">fromhex</span><span class="p">(</span><span class="n">expected_hash_hex</span><span class="p">))</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_build_fernet</span><span class="p">(</span><span class="n">password</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">salt</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Fernet</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Construit une instance Fernet (AES-128-CBC + HMAC-SHA256) à la volée.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        password: Mot de passe utilisé pour dériver la clé.</span>
+<span class="sd">        salt: Sel binaire associé au fichier chiffré.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Une instance ``Fernet`` prête à chiffrer ou déchiffrer.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="c1"># Fernet attend une clé de 32 octets encodée en base64 URL-safe.</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="n">base64</span><span class="o">.</span><span class="n">urlsafe_b64encode</span><span class="p">(</span><span class="n">_derive_key_bytes</span><span class="p">(</span><span class="n">password</span><span class="p">,</span> <span class="n">salt</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">Fernet</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+
+
+<span class="c1"># ----------------------------------------------------------------------</span>
+<span class="c1"># Sauvegarde et chargement chiffrés d&#39;un journal</span>
+<span class="c1"># ----------------------------------------------------------------------</span>
+
+
+<div class="viewcode-block" id="save_encrypted_journal">
+<a class="viewcode-back" href="../../api/security.html#bujo.security.save_encrypted_journal">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">save_encrypted_journal</span><span class="p">(</span>
+    <span class="n">journal</span><span class="p">:</span> <span class="n">Journal</span><span class="p">,</span>
+    <span class="n">filepath</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">password</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">username</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;default&quot;</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Sauvegarde un journal chiffré sur disque dans une enveloppe JSON.</span>
+
+<span class="sd">    Chaque sauvegarde génère un nouveau sel aléatoire afin que deux écritures</span>
+<span class="sd">    successives produisent des textes chiffrés différents.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        journal: Instance de ``Journal`` à chiffrer.</span>
+<span class="sd">        filepath: Chemin du fichier chiffré de destination.</span>
+<span class="sd">        password: Mot de passe protégeant le fichier.</span>
+<span class="sd">        username: Identifiant du propriétaire du journal.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        EmptyNameError: Si le nom d&#39;utilisateur est vide.</span>
+<span class="sd">        AuthenticationError: Si le mot de passe est vide.</span>
+<span class="sd">        PersistenceError: Si l&#39;écriture sur disque échoue.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">clean_user</span> <span class="o">=</span> <span class="n">validate_name</span><span class="p">(</span><span class="n">username</span><span class="p">)</span>
+    <span class="n">salt</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">urandom</span><span class="p">(</span><span class="n">_SALT_SIZE</span><span class="p">)</span>
+    <span class="n">fernet</span> <span class="o">=</span> <span class="n">_build_fernet</span><span class="p">(</span><span class="n">password</span><span class="p">,</span> <span class="n">salt</span><span class="p">)</span>
+
+    <span class="c1"># Sérialisation JSON puis chiffrement authentifié avec Fernet.</span>
+    <span class="n">raw_json</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">journal</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span>
+    <span class="n">token</span> <span class="o">=</span> <span class="n">fernet</span><span class="o">.</span><span class="n">encrypt</span><span class="p">(</span><span class="n">raw_json</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">&quot;ascii&quot;</span><span class="p">)</span>
+
+    <span class="c1"># Enveloppe contenant les métadonnées publiques nécessaires au déchiffrement.</span>
+    <span class="n">envelope</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">&quot;username&quot;</span><span class="p">:</span> <span class="n">clean_user</span><span class="p">,</span>
+        <span class="s2">&quot;salt&quot;</span><span class="p">:</span> <span class="n">salt</span><span class="o">.</span><span class="n">hex</span><span class="p">(),</span>
+        <span class="s2">&quot;iterations&quot;</span><span class="p">:</span> <span class="n">_PBKDF2_ITERATIONS</span><span class="p">,</span>
+        <span class="s2">&quot;ciphertext&quot;</span><span class="p">:</span> <span class="n">token</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="n">target</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">filepath</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">target</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">target</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">envelope</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Journal chiffré sauvegardé pour « </span><span class="si">%s</span><span class="s2"> » dans </span><span class="si">%s</span><span class="s2">.&quot;</span><span class="p">,</span> <span class="n">clean_user</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">&quot;Échec de sauvegarde chiffrée (</span><span class="si">%s</span><span class="s2">) : </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">PersistenceError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Impossible d&#39;écrire le fichier chiffré : </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span></div>
+
+
+
+<div class="viewcode-block" id="load_encrypted_journal">
+<a class="viewcode-back" href="../../api/security.html#bujo.security.load_encrypted_journal">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">load_encrypted_journal</span><span class="p">(</span>
+    <span class="n">filepath</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">password</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">expected_username</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Journal</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Déchiffre et recharge un journal protégé par mot de passe.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        filepath: Chemin du fichier chiffré.</span>
+<span class="sd">        password: Mot de passe de déchiffrement.</span>
+<span class="sd">        expected_username: Si fourni, vérifie que le fichier appartient bien</span>
+<span class="sd">            à cet utilisateur.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        L&#39;instance ``Journal`` reconstituée.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        AuthenticationError: Si le mot de passe ou l&#39;utilisateur est invalide,</span>
+<span class="sd">            ou si le jeton chiffré a été altéré.</span>
+<span class="sd">        PersistenceError: Si le fichier est introuvable ou corrompu.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">target</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">filepath</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">envelope</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">))</span>
+    <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">PersistenceError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Impossible de lire le fichier chiffré : </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+    <span class="k">except</span> <span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">PersistenceError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Enveloppe chiffrée invalide (</span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2">) : </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">envelope</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="p">{</span><span class="s2">&quot;salt&quot;</span><span class="p">,</span> <span class="s2">&quot;ciphertext&quot;</span><span class="p">}</span> <span class="o">&lt;=</span> <span class="n">envelope</span><span class="o">.</span><span class="n">keys</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="n">PersistenceError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Structure de fichier chiffré invalide dans </span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+
+    <span class="c1"># Contrôle optionnel du propriétaire pour isoler les profils utilisateurs.</span>
+    <span class="n">owner</span> <span class="o">=</span> <span class="n">envelope</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;username&quot;</span><span class="p">,</span> <span class="s2">&quot;default&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">expected_username</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">owner</span> <span class="o">!=</span> <span class="n">validate_name</span><span class="p">(</span><span class="n">expected_username</span><span class="p">):</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">&quot;Accès refusé sur </span><span class="si">%s</span><span class="s2"> pour l&#39;utilisateur « </span><span class="si">%s</span><span class="s2"> ».&quot;</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">expected_username</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">AuthenticationError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;Ce journal appartient à </span><span class="si">{</span><span class="n">owner</span><span class="si">!r}</span><span class="s2">, pas à </span><span class="si">{</span><span class="n">expected_username</span><span class="si">!r}</span><span class="s2">.&quot;</span>
+        <span class="p">)</span>
+
+    <span class="c1"># Dérivation de la clé et vérification de l&#39;intégrité HMAC par Fernet.</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">salt</span> <span class="o">=</span> <span class="nb">bytes</span><span class="o">.</span><span class="n">fromhex</span><span class="p">(</span><span class="n">envelope</span><span class="p">[</span><span class="s2">&quot;salt&quot;</span><span class="p">])</span>
+        <span class="n">fernet</span> <span class="o">=</span> <span class="n">_build_fernet</span><span class="p">(</span><span class="n">password</span><span class="p">,</span> <span class="n">salt</span><span class="p">)</span>
+        <span class="n">decrypted</span> <span class="o">=</span> <span class="n">fernet</span><span class="o">.</span><span class="n">decrypt</span><span class="p">(</span><span class="n">envelope</span><span class="p">[</span><span class="s2">&quot;ciphertext&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">&quot;ascii&quot;</span><span class="p">))</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="n">InvalidToken</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">&quot;Échec d&#39;authentification sur </span><span class="si">%s</span><span class="s2">.&quot;</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">AuthenticationError</span><span class="p">(</span><span class="s2">&quot;Mot de passe incorrect ou fichier altéré.&quot;</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">decrypted</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">&quot;utf-8&quot;</span><span class="p">))</span>
+    <span class="k">except</span> <span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">PersistenceError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Contenu déchiffré corrompu dans </span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2"> : </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+
+    <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Journal déchiffré avec succès pour « </span><span class="si">%s</span><span class="s2"> » depuis </span><span class="si">%s</span><span class="s2">.&quot;</span><span class="p">,</span> <span class="n">owner</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">Journal</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">data</span><span class="p">)</span></div>
+
+
+
+<span class="c1"># ----------------------------------------------------------------------</span>
+<span class="c1"># Gestionnaire multi-utilisateurs</span>
+<span class="c1"># ----------------------------------------------------------------------</span>
+
+
+<div class="viewcode-block" id="UserStore">
+<a class="viewcode-back" href="../../api/security.html#bujo.security.UserStore">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">UserStore</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Gestionnaire multi-utilisateurs associant chaque profil à son journal chiffré.</span>
+
+<span class="sd">    Conserve un registre ``users.json`` contenant uniquement l&#39;identifiant,</span>
+<span class="sd">    le sel, l&#39;empreinte PBKDF2 et le nom du fichier chiffré de chaque</span>
+<span class="sd">    utilisateur (jamais les mots de passe en clair).</span>
+
+<span class="sd">    Attributes:</span>
+<span class="sd">        base_dir: Répertoire racine où sont stockés le registre et les journaux.</span>
+<span class="sd">        users_file: Chemin complet vers le fichier registre ``users.json``.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">base_dir</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Initialise le répertoire multi-utilisateurs.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            base_dir: Dossier contenant ``users.json`` et les journaux chiffrés.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">base_dir</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">base_dir</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">users_file</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">base_dir</span> <span class="o">/</span> <span class="s2">&quot;users.json&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_load_registry</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Charge le registre des utilisateurs depuis le disque.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Un dictionnaire associant chaque identifiant utilisateur à ses</span>
+<span class="sd">            métadonnées (``salt``, ``password_hash``, ``journal_file``).</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            PersistenceError: Si le fichier ``users.json`` est illisible ou corrompu.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">users_file</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+            <span class="k">return</span> <span class="p">{}</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">users_file</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">))</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">JSONDecodeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">PersistenceError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Registre utilisateurs illisible : </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_save_registry</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">registry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Enregistre le registre des utilisateurs sur le disque.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            registry: Dictionnaire complet des profils utilisateurs à écrire.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            PersistenceError: Si l&#39;écriture sur disque échoue.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">base_dir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">users_file</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">registry</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">PersistenceError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Impossible d&#39;écrire users.json : </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+
+<div class="viewcode-block" id="UserStore.register_user">
+<a class="viewcode-back" href="../../api/security.html#bujo.security.UserStore.register_user">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">register_user</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">username</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">password</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">journal_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Journal</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Crée un nouvel utilisateur et son journal chiffré initial.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            username: Identifiant unique de l&#39;utilisateur.</span>
+<span class="sd">            password: Mot de passe choisi.</span>
+<span class="sd">            journal_name: Titre du journal (par défaut ``&quot;Journal de &lt;username&gt;&quot;``).</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Le nouveau ``Journal`` créé et sauvegardé.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EmptyNameError: Si le nom d&#39;utilisateur est vide.</span>
+<span class="sd">            AuthenticationError: Si l&#39;identifiant est invalide ou déjà pris,</span>
+<span class="sd">                ou si le mot de passe fait moins de ``MIN_PASSWORD_LENGTH``</span>
+<span class="sd">                caractères.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">clean_user</span> <span class="o">=</span> <span class="n">validate_username</span><span class="p">(</span><span class="n">username</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">password</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">password</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">MIN_PASSWORD_LENGTH</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">AuthenticationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;Le mot de passe doit contenir au moins </span><span class="si">{</span><span class="n">MIN_PASSWORD_LENGTH</span><span class="si">}</span><span class="s2"> caractères.&quot;</span>
+            <span class="p">)</span>
+        <span class="n">registry</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_load_registry</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">clean_user</span> <span class="ow">in</span> <span class="n">registry</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">AuthenticationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;L&#39;utilisateur </span><span class="si">{</span><span class="n">clean_user</span><span class="si">!r}</span><span class="s2"> existe déjà.&quot;</span><span class="p">)</span>
+
+        <span class="n">salt_hex</span><span class="p">,</span> <span class="n">pwd_hash</span> <span class="o">=</span> <span class="n">hash_password</span><span class="p">(</span><span class="n">password</span><span class="p">)</span>
+        <span class="n">filename</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">clean_user</span><span class="si">}</span><span class="s2">.bujo.enc&quot;</span>
+        <span class="n">journal</span> <span class="o">=</span> <span class="n">Journal</span><span class="p">(</span><span class="n">journal_name</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">&quot;Journal de </span><span class="si">{</span><span class="n">clean_user</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="n">save_encrypted_journal</span><span class="p">(</span><span class="n">journal</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">base_dir</span> <span class="o">/</span> <span class="n">filename</span><span class="p">,</span> <span class="n">password</span><span class="p">,</span> <span class="n">username</span><span class="o">=</span><span class="n">clean_user</span><span class="p">)</span>
+
+        <span class="n">registry</span><span class="p">[</span><span class="n">clean_user</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">&quot;salt&quot;</span><span class="p">:</span> <span class="n">salt_hex</span><span class="p">,</span>
+            <span class="s2">&quot;password_hash&quot;</span><span class="p">:</span> <span class="n">pwd_hash</span><span class="p">,</span>
+            <span class="s2">&quot;journal_file&quot;</span><span class="p">:</span> <span class="n">filename</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_save_registry</span><span class="p">(</span><span class="n">registry</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Nouvel utilisateur enregistré : « </span><span class="si">%s</span><span class="s2"> ».&quot;</span><span class="p">,</span> <span class="n">clean_user</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">journal</span></div>
+
+
+<div class="viewcode-block" id="UserStore.authenticate">
+<a class="viewcode-back" href="../../api/security.html#bujo.security.UserStore.authenticate">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">authenticate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">username</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">password</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Journal</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Authentifie un utilisateur et charge son journal chiffré.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            username: Identifiant de l&#39;utilisateur.</span>
+<span class="sd">            password: Mot de passe saisi.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Le ``Journal`` déchiffré de l&#39;utilisateur.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EmptyNameError: Si le nom d&#39;utilisateur est vide.</span>
+<span class="sd">            AuthenticationError: Si l&#39;utilisateur est inconnu ou le mot de</span>
+<span class="sd">                passe invalide.</span>
+<span class="sd">            PersistenceError: Si le registre ou le journal est illisible.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">clean_user</span><span class="p">,</span> <span class="n">profile</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_credentials</span><span class="p">(</span><span class="n">username</span><span class="p">,</span> <span class="n">password</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">load_encrypted_journal</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_journal_path</span><span class="p">(</span><span class="n">profile</span><span class="p">),</span> <span class="n">password</span><span class="p">,</span> <span class="n">expected_username</span><span class="o">=</span><span class="n">clean_user</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="UserStore.save_user_journal">
+<a class="viewcode-back" href="../../api/security.html#bujo.security.UserStore.save_user_journal">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">save_user_journal</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">username</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">password</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">journal</span><span class="p">:</span> <span class="n">Journal</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Chiffre et sauvegarde le journal d&#39;un utilisateur inscrit.</span>
+
+<span class="sd">        Le mot de passe est vérifié avant l&#39;écriture : un journal ne peut</span>
+<span class="sd">        donc jamais être chiffré avec un autre mot de passe que celui du</span>
+<span class="sd">        compte (il deviendrait illisible).</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            username: Identifiant de l&#39;utilisateur.</span>
+<span class="sd">            password: Mot de passe du compte.</span>
+<span class="sd">            journal: Journal à sauvegarder.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EmptyNameError: Si le nom d&#39;utilisateur est vide.</span>
+<span class="sd">            AuthenticationError: Si l&#39;utilisateur est inconnu ou le mot de</span>
+<span class="sd">                passe invalide.</span>
+<span class="sd">            PersistenceError: Si le registre est illisible ou si l&#39;écriture</span>
+<span class="sd">                échoue.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">clean_user</span><span class="p">,</span> <span class="n">profile</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_check_credentials</span><span class="p">(</span><span class="n">username</span><span class="p">,</span> <span class="n">password</span><span class="p">)</span>
+        <span class="n">save_encrypted_journal</span><span class="p">(</span>
+            <span class="n">journal</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_journal_path</span><span class="p">(</span><span class="n">profile</span><span class="p">),</span> <span class="n">password</span><span class="p">,</span> <span class="n">username</span><span class="o">=</span><span class="n">clean_user</span>
+        <span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_check_credentials</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">username</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">password</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Vérifie un couple identifiant / mot de passe.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            username: Identifiant saisi.</span>
+<span class="sd">            password: Mot de passe saisi.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            L&#39;identifiant nettoyé et le profil enregistré dans le registre.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EmptyNameError: Si le nom d&#39;utilisateur est vide.</span>
+<span class="sd">            AuthenticationError: Si l&#39;identifiant est invalide ou inconnu, ou</span>
+<span class="sd">                si le mot de passe est incorrect.</span>
+<span class="sd">            PersistenceError: Si le registre est illisible.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">clean_user</span> <span class="o">=</span> <span class="n">validate_name</span><span class="p">(</span><span class="n">username</span><span class="p">)</span>
+        <span class="n">registry</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_load_registry</span><span class="p">()</span>
+        <span class="n">profile</span> <span class="o">=</span> <span class="n">registry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">clean_user</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">profile</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">verify_password</span><span class="p">(</span>
+            <span class="n">password</span><span class="p">,</span> <span class="n">profile</span><span class="p">[</span><span class="s2">&quot;salt&quot;</span><span class="p">],</span> <span class="n">profile</span><span class="p">[</span><span class="s2">&quot;password_hash&quot;</span><span class="p">]</span>
+        <span class="p">):</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">&quot;Tentative de connexion échouée pour « </span><span class="si">%s</span><span class="s2"> ».&quot;</span><span class="p">,</span> <span class="n">clean_user</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">AuthenticationError</span><span class="p">(</span><span class="s2">&quot;Identifiant ou mot de passe incorrect.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">clean_user</span><span class="p">,</span> <span class="n">profile</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_journal_path</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">profile</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Donne le chemin du journal chiffré d&#39;un profil.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            profile: Profil lu dans le registre.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Le chemin du fichier, toujours situé dans ``base_dir``.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            PersistenceError: Si le nom de fichier enregistré sort du dossier</span>
+<span class="sd">                des utilisateurs (registre modifié à la main).</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">filename</span> <span class="o">=</span> <span class="n">profile</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;journal_file&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">filename</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="s2">&quot;.&quot;</span><span class="p">,</span> <span class="s2">&quot;..&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="n">Path</span><span class="p">(</span><span class="n">filename</span><span class="p">)</span><span class="o">.</span><span class="n">name</span> <span class="o">!=</span> <span class="n">filename</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">PersistenceError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Nom de fichier de journal invalide : </span><span class="si">{</span><span class="n">filename</span><span class="si">!r}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">base_dir</span> <span class="o">/</span> <span class="n">filename</span></div>
+
+</pre></div>
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+<h1 class="logo"><a href="../../index.html">Bullet Journal (bujo)</a></h1>
+
+
+
+
+
+
+
+
+
+<search id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="../../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">Sommaire</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../utilisation.html">Utilisation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../interface.html">Interface graphique</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api.html">Référence de l’API</a></li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="../../index.html">Documentation overview</a><ul>
+  <li><a href="../index.html">Code du module</a><ul>
+  </ul></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &#169;2026, Manohisoa MBELO NDRIAMANAMPY, Joseph KOUTO-MESSAN, Shems BOUDJEBINA.
+      
+      |
+      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 9.1.0</a>
+      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 1.0.0</a>
+      
+    </div>
+
+    
+
+    
+  </body>
+</html>

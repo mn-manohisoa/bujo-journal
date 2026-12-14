@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+
+<html lang="fr" data-content_root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Sécurité et chiffrement (bujo.security) &#8212; Bullet Journal (bujo)</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=5ecbeea2" />
+    <link rel="stylesheet" type="text/css" href="../_static/basic.css?v=b08954a9" />
+    <link rel="stylesheet" type="text/css" href="../_static/alabaster.css?v=27fed22d" />
+    <script src="../_static/documentation_options.js?v=740f9163"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/translations.js?v=e6b791cb"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Recherche" href="../search.html" />
+    <link rel="prev" title="Journalisation (bujo.logger)" href="logger.html" />
+   
+  <link rel="stylesheet" href="../_static/custom.css" type="text/css" />
+  
+
+  
+  
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <section id="module-bujo.security">
+<span id="securite-et-chiffrement-bujo-security"></span><h1>Sécurité et chiffrement (<code class="docutils literal notranslate"><span class="pre">bujo.security</span></code>)<a class="headerlink" href="#module-bujo.security" title="Lien vers cette rubrique">¶</a></h1>
+<p>Authentification multi-utilisateurs et chiffrement des journaux Bullet Journal.</p>
+<p>Idée principale : chaque utilisateur possède un sel aléatoire unique et une
+empreinte dérivée par <code class="docutils literal notranslate"><span class="pre">PBKDF2-HMAC-SHA256</span></code> (600 000 itérations). La clé de
+chiffrement symétrique (<code class="docutils literal notranslate"><span class="pre">Fernet</span></code>) est dérivée à la volée depuis le mot de
+passe : elle n’est jamais enregistrée sur disque.</p>
+<p class="rubric">Exemple</p>
+<p>Enregistrement d’un utilisateur et rechargement de son journal chiffré:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">bujo.security</span><span class="w"> </span><span class="kn">import</span> <span class="n">UserStore</span>
+
+<span class="n">store</span> <span class="o">=</span> <span class="n">UserStore</span><span class="p">(</span><span class="s2">&quot;./donnees_utilisateurs&quot;</span><span class="p">)</span>
+<span class="n">journal</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">register_user</span><span class="p">(</span><span class="s2">&quot;alice&quot;</span><span class="p">,</span> <span class="s2">&quot;MotDePasseFort!&quot;</span><span class="p">)</span>
+<span class="n">journal</span><span class="o">.</span><span class="n">add_task</span><span class="p">(</span><span class="s2">&quot;Préparer la soutenance&quot;</span><span class="p">)</span>
+<span class="n">store</span><span class="o">.</span><span class="n">save_user_journal</span><span class="p">(</span><span class="s2">&quot;alice&quot;</span><span class="p">,</span> <span class="s2">&quot;MotDePasseFort!&quot;</span><span class="p">,</span> <span class="n">journal</span><span class="p">)</span>
+<span class="n">restored</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">authenticate</span><span class="p">(</span><span class="s2">&quot;alice&quot;</span><span class="p">,</span> <span class="s2">&quot;MotDePasseFort!&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="bujo.security.MIN_PASSWORD_LENGTH">
+<span class="sig-prename descclassname"><span class="pre">bujo.security.</span></span><span class="sig-name descname"><span class="pre">MIN_PASSWORD_LENGTH</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">8</span></span><a class="headerlink" href="#bujo.security.MIN_PASSWORD_LENGTH" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Longueur minimale d’un mot de passe lors de la création d’un compte.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="bujo.security.validate_username">
+<span class="sig-prename descclassname"><span class="pre">bujo.security.</span></span><span class="sig-name descname"><span class="pre">validate_username</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">username</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference internal" href="../_modules/bujo/security.html#validate_username"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.security.validate_username" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Nettoie et contrôle un identifiant d’utilisateur.</p>
+<p>L’identifiant donne son nom au fichier du journal chiffré : il ne doit
+donc pas permettre d’écrire en dehors du dossier des utilisateurs.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>username</strong> – Identifiant saisi.</p>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>L’identifiant sans espaces en début et fin.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EmptyNameError" title="bujo.exceptions.EmptyNameError"><strong>EmptyNameError</strong></a> – Si l’identifiant est vide.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.AuthenticationError" title="bujo.exceptions.AuthenticationError"><strong>AuthenticationError</strong></a> – S’il contient autre chose que des lettres non
+    accentuées, des chiffres, « - » ou « _ », ou s’il dépasse
+    32 caractères.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="bujo.security.hash_password">
+<span class="sig-prename descclassname"><span class="pre">bujo.security.</span></span><span class="sig-name descname"><span class="pre">hash_password</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">password</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">salt</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bytes</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/bujo/security.html#hash_password"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.security.hash_password" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Calcule l’empreinte PBKDF2 d’un mot de passe avec un sel aléatoire.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>password</strong> – Mot de passe en clair.</p></li>
+<li><p><strong>salt</strong> – Sel binaire facultatif (généré aléatoirement si absent).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>Un couple <code class="docutils literal notranslate"><span class="pre">(salt_hex,</span> <span class="pre">hash_hex)</span></code> prêt à être enregistré en JSON.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="exceptions.html#bujo.exceptions.AuthenticationError" title="bujo.exceptions.AuthenticationError"><strong>AuthenticationError</strong></a> – Si le mot de passe est vide.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="bujo.security.verify_password">
+<span class="sig-prename descclassname"><span class="pre">bujo.security.</span></span><span class="sig-name descname"><span class="pre">verify_password</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">password</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">salt_hex</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">expected_hash_hex</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="reference internal" href="../_modules/bujo/security.html#verify_password"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.security.verify_password" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Vérifie un mot de passe en temps constant contre une empreinte enregistrée.</p>
+<p>Utilise <code class="docutils literal notranslate"><span class="pre">hmac.compare_digest</span></code> pour éviter les attaques temporelles
+(timing attacks) lors de la comparaison des empreintes.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>password</strong> – Mot de passe saisi lors de la connexion.</p></li>
+<li><p><strong>salt_hex</strong> – Sel hexadécimal enregistré.</p></li>
+<li><p><strong>expected_hash_hex</strong> – Empreinte hexadécimale attendue.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">True</span></code> si le mot de passe correspond, <code class="docutils literal notranslate"><span class="pre">False</span></code> sinon.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="bujo.security.save_encrypted_journal">
+<span class="sig-prename descclassname"><span class="pre">bujo.security.</span></span><span class="sig-name descname"><span class="pre">save_encrypted_journal</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">journal</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="journal.html#bujo.journal.Journal" title="bujo.journal.Journal"><span class="pre">Journal</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">filepath</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">password</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">username</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'default'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="../_modules/bujo/security.html#save_encrypted_journal"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.security.save_encrypted_journal" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Sauvegarde un journal chiffré sur disque dans une enveloppe JSON.</p>
+<p>Chaque sauvegarde génère un nouveau sel aléatoire afin que deux écritures
+successives produisent des textes chiffrés différents.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>journal</strong> – Instance de <code class="docutils literal notranslate"><span class="pre">Journal</span></code> à chiffrer.</p></li>
+<li><p><strong>filepath</strong> – Chemin du fichier chiffré de destination.</p></li>
+<li><p><strong>password</strong> – Mot de passe protégeant le fichier.</p></li>
+<li><p><strong>username</strong> – Identifiant du propriétaire du journal.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Lève<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EmptyNameError" title="bujo.exceptions.EmptyNameError"><strong>EmptyNameError</strong></a> – Si le nom d’utilisateur est vide.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.AuthenticationError" title="bujo.exceptions.AuthenticationError"><strong>AuthenticationError</strong></a> – Si le mot de passe est vide.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.PersistenceError" title="bujo.exceptions.PersistenceError"><strong>PersistenceError</strong></a> – Si l’écriture sur disque échoue.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="bujo.security.load_encrypted_journal">
+<span class="sig-prename descclassname"><span class="pre">bujo.security.</span></span><span class="sig-name descname"><span class="pre">load_encrypted_journal</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filepath</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">password</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">expected_username</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="journal.html#bujo.journal.Journal" title="bujo.journal.Journal"><span class="pre">Journal</span></a></span></span><a class="reference internal" href="../_modules/bujo/security.html#load_encrypted_journal"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.security.load_encrypted_journal" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Déchiffre et recharge un journal protégé par mot de passe.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>filepath</strong> – Chemin du fichier chiffré.</p></li>
+<li><p><strong>password</strong> – Mot de passe de déchiffrement.</p></li>
+<li><p><strong>expected_username</strong> – Si fourni, vérifie que le fichier appartient bien
+à cet utilisateur.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>L’instance <code class="docutils literal notranslate"><span class="pre">Journal</span></code> reconstituée.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.AuthenticationError" title="bujo.exceptions.AuthenticationError"><strong>AuthenticationError</strong></a> – Si le mot de passe ou l’utilisateur est invalide,
+    ou si le jeton chiffré a été altéré.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.PersistenceError" title="bujo.exceptions.PersistenceError"><strong>PersistenceError</strong></a> – Si le fichier est introuvable ou corrompu.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="bujo.security.UserStore">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">bujo.security.</span></span><span class="sig-name descname"><span class="pre">UserStore</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">base_dir</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">str</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/bujo/security.html#UserStore"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.security.UserStore" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Bases : <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
+<p>Gestionnaire multi-utilisateurs associant chaque profil à son journal chiffré.</p>
+<p>Conserve un registre <code class="docutils literal notranslate"><span class="pre">users.json</span></code> contenant uniquement l’identifiant,
+le sel, l’empreinte PBKDF2 et le nom du fichier chiffré de chaque
+utilisateur (jamais les mots de passe en clair).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Variables<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>base_dir</strong> (<em>pathlib.Path</em>) – Répertoire racine où sont stockés le registre et les journaux.</p></li>
+<li><p><strong>users_file</strong> (<em>pathlib.Path</em>) – Chemin complet vers le fichier registre <code class="docutils literal notranslate"><span class="pre">users.json</span></code>.</p></li>
+</ul>
+</dd>
+</dl>
+<p>Initialise le répertoire multi-utilisateurs.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>base_dir</strong> – Dossier contenant <code class="docutils literal notranslate"><span class="pre">users.json</span></code> et les journaux chiffrés.</p>
+</dd>
+</dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="bujo.security.UserStore.base_dir">
+<span class="sig-name descname"><span class="pre">base_dir</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Path</span></span><a class="headerlink" href="#bujo.security.UserStore.base_dir" title="Lien vers cette définition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="bujo.security.UserStore.users_file">
+<span class="sig-name descname"><span class="pre">users_file</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Path</span></span><a class="headerlink" href="#bujo.security.UserStore.users_file" title="Lien vers cette définition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.security.UserStore.register_user">
+<span class="sig-name descname"><span class="pre">register_user</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">username</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">password</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">journal_name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="journal.html#bujo.journal.Journal" title="bujo.journal.Journal"><span class="pre">Journal</span></a></span></span><a class="reference internal" href="../_modules/bujo/security.html#UserStore.register_user"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.security.UserStore.register_user" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Crée un nouvel utilisateur et son journal chiffré initial.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>username</strong> – Identifiant unique de l’utilisateur.</p></li>
+<li><p><strong>password</strong> – Mot de passe choisi.</p></li>
+<li><p><strong>journal_name</strong> – Titre du journal (par défaut <code class="docutils literal notranslate"><span class="pre">&quot;Journal</span> <span class="pre">de</span> <span class="pre">&lt;username&gt;&quot;</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>Le nouveau <code class="docutils literal notranslate"><span class="pre">Journal</span></code> créé et sauvegardé.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EmptyNameError" title="bujo.exceptions.EmptyNameError"><strong>EmptyNameError</strong></a> – Si le nom d’utilisateur est vide.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.AuthenticationError" title="bujo.exceptions.AuthenticationError"><strong>AuthenticationError</strong></a> – Si l’identifiant est invalide ou déjà pris,
+    ou si le mot de passe fait moins de <code class="docutils literal notranslate"><span class="pre">MIN_PASSWORD_LENGTH</span></code>
+    caractères.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.security.UserStore.authenticate">
+<span class="sig-name descname"><span class="pre">authenticate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">username</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">password</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="journal.html#bujo.journal.Journal" title="bujo.journal.Journal"><span class="pre">Journal</span></a></span></span><a class="reference internal" href="../_modules/bujo/security.html#UserStore.authenticate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.security.UserStore.authenticate" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Authentifie un utilisateur et charge son journal chiffré.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>username</strong> – Identifiant de l’utilisateur.</p></li>
+<li><p><strong>password</strong> – Mot de passe saisi.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>Le <code class="docutils literal notranslate"><span class="pre">Journal</span></code> déchiffré de l’utilisateur.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EmptyNameError" title="bujo.exceptions.EmptyNameError"><strong>EmptyNameError</strong></a> – Si le nom d’utilisateur est vide.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.AuthenticationError" title="bujo.exceptions.AuthenticationError"><strong>AuthenticationError</strong></a> – Si l’utilisateur est inconnu ou le mot de
+    passe invalide.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.PersistenceError" title="bujo.exceptions.PersistenceError"><strong>PersistenceError</strong></a> – Si le registre ou le journal est illisible.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="bujo.security.UserStore.save_user_journal">
+<span class="sig-name descname"><span class="pre">save_user_journal</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">username</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">password</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">journal</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="journal.html#bujo.journal.Journal" title="bujo.journal.Journal"><span class="pre">Journal</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="reference internal" href="../_modules/bujo/security.html#UserStore.save_user_journal"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.security.UserStore.save_user_journal" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Chiffre et sauvegarde le journal d’un utilisateur inscrit.</p>
+<p>Le mot de passe est vérifié avant l’écriture : un journal ne peut
+donc jamais être chiffré avec un autre mot de passe que celui du
+compte (il deviendrait illisible).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>username</strong> – Identifiant de l’utilisateur.</p></li>
+<li><p><strong>password</strong> – Mot de passe du compte.</p></li>
+<li><p><strong>journal</strong> – Journal à sauvegarder.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Lève<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.EmptyNameError" title="bujo.exceptions.EmptyNameError"><strong>EmptyNameError</strong></a> – Si le nom d’utilisateur est vide.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.AuthenticationError" title="bujo.exceptions.AuthenticationError"><strong>AuthenticationError</strong></a> – Si l’utilisateur est inconnu ou le mot de
+    passe invalide.</p></li>
+<li><p><a class="reference internal" href="exceptions.html#bujo.exceptions.PersistenceError" title="bujo.exceptions.PersistenceError"><strong>PersistenceError</strong></a> – Si le registre est illisible ou si l’écriture
+    échoue.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+</section>
+
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+<h1 class="logo"><a href="../index.html">Bullet Journal (bujo)</a></h1>
+
+
+
+
+
+
+
+
+
+<search id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">Sommaire</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../utilisation.html">Utilisation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../interface.html">Interface graphique</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">Référence de l’API</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="exceptions.html">Exceptions métier (<code class="docutils literal notranslate"><span class="pre">bujo.exceptions</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models.html">Modèles des entrées (<code class="docutils literal notranslate"><span class="pre">bujo.models</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="journal.html">Organisation du journal (<code class="docutils literal notranslate"><span class="pre">bujo.journal</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="persistence.html">Sauvegarde et export (<code class="docutils literal notranslate"><span class="pre">bujo.persistence</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="display.html">Affichage texte (<code class="docutils literal notranslate"><span class="pre">bujo.display</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="logger.html">Journalisation (<code class="docutils literal notranslate"><span class="pre">bujo.logger</span></code>)</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">Sécurité et chiffrement (<code class="docutils literal notranslate"><span class="pre">bujo.security</span></code>)</a></li>
+</ul>
+</li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="../index.html">Documentation overview</a><ul>
+  <li><a href="../api.html">Référence de l’API</a><ul>
+      <li>Previous: <a href="logger.html" title="Chapitre précédent">Journalisation (<code class="docutils literal notranslate"><span class="pre">bujo.logger</span></code>)</a></li>
+  </ul></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &#169;2026, Manohisoa MBELO NDRIAMANAMPY, Joseph KOUTO-MESSAN, Shems BOUDJEBINA.
+      
+      |
+      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 9.1.0</a>
+      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 1.0.0</a>
+      
+      |
+      <a href="../_sources/api/security.rst.txt"
+          rel="nofollow">Page source</a>
+    </div>
+
+    
+
+    
+  </body>
+</html>

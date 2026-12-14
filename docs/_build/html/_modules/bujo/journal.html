@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+
+<html lang="fr" data-content_root="../../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>bujo.journal &#8212; Bullet Journal (bujo)</title>
+    <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=5ecbeea2" />
+    <link rel="stylesheet" type="text/css" href="../../_static/basic.css?v=b08954a9" />
+    <link rel="stylesheet" type="text/css" href="../../_static/alabaster.css?v=27fed22d" />
+    <script src="../../_static/documentation_options.js?v=a1a25f23"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../_static/translations.js?v=e6b791cb"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Recherche" href="../../search.html" />
+   
+  <link rel="stylesheet" href="../../_static/custom.css" type="text/css" />
+  
+
+  
+  
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <h1>Code source de bujo.journal</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;Logs, collections, index et classe `Journal` du Bullet Journal.</span>
+
+<span class="sd">Idée principale : le `Journal` est le seul à posséder les entrées</span>
+<span class="sd">(dictionnaire `entries`). Les classes `DailyLog`, `MonthlyLog` et</span>
+<span class="sd">`FutureLog` sont de simples « vues » : le `Journal` les construit à la</span>
+<span class="sd">demande, et on ne les modifie jamais directement.</span>
+
+<span class="sd">Ce module ne configure pas le logging, il écrit seulement dans</span>
+<span class="sd">`logging.getLogger(__name__)`. La configuration est dans `bujo.logger`.</span>
+<span class="sd">&quot;&quot;&quot;</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">functools</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">date</span><span class="p">,</span> <span class="n">time</span><span class="p">,</span> <span class="n">timedelta</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">bujo.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">BujoError</span><span class="p">,</span>
+    <span class="n">CollectionError</span><span class="p">,</span>
+    <span class="n">EmptyNameError</span><span class="p">,</span>
+    <span class="n">EntryNotFoundError</span><span class="p">,</span>
+    <span class="n">InvalidDateError</span><span class="p">,</span>
+    <span class="n">InvalidStateTransitionError</span><span class="p">,</span>
+    <span class="n">PersistenceError</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">bujo.models</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">Entry</span><span class="p">,</span>
+    <span class="n">EntryType</span><span class="p">,</span>
+    <span class="n">Event</span><span class="p">,</span>
+    <span class="n">Note</span><span class="p">,</span>
+    <span class="n">Signifier</span><span class="p">,</span>
+    <span class="n">Task</span><span class="p">,</span>
+    <span class="n">TaskStatus</span><span class="p">,</span>
+    <span class="n">validate_date</span><span class="p">,</span>
+    <span class="n">validate_name</span><span class="p">,</span>
+    <span class="n">validate_time</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+<span class="c1"># Version du format JSON. Si le format change un jour, on augmente ce nombre.</span>
+<span class="n">SCHEMA_VERSION</span> <span class="o">=</span> <span class="mi">1</span>
+
+<span class="c1"># Texte enregistré dans l&#39;index pour chaque collection.</span>
+<span class="n">COLLECTION_LOCATION</span> <span class="o">=</span> <span class="s2">&quot;collection&quot;</span>
+
+
+<span class="c1"># ----------------------------------------------------------------------</span>
+<span class="c1"># Fonctions utilitaires</span>
+<span class="c1"># ----------------------------------------------------------------------</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_log_errors</span><span class="p">(</span><span class="n">function</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Décorateur : écrit l&#39;erreur dans le log (ERROR) puis la relance.</span>
+
+<span class="sd">    On l&#39;applique aux méthodes du `Journal` pour que chaque échec soit</span>
+<span class="sd">    tracé, sans répéter un `try/except` dans chaque méthode.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        function: Méthode à surveiller.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        La méthode, qui se comporte comme avant mais trace ses erreurs.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="nd">@functools</span><span class="o">.</span><span class="n">wraps</span><span class="p">(</span><span class="n">function</span><span class="p">)</span>  <span class="c1"># garde le nom et la docstring d&#39;origine</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">wrapper</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">function</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">BujoError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">&quot;Échec de </span><span class="si">%s</span><span class="s2"> : </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">function</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span>
+            <span class="k">raise</span>
+
+    <span class="k">return</span> <span class="n">wrapper</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_sort_key</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="n">Entry</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Clé de tri : d&#39;abord la date du log, puis la date de création.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">log_date</span><span class="p">,</span> <span class="n">entry</span><span class="o">.</span><span class="n">created_at</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_pending</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="n">Entry</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Indique si l&#39;entrée est une tâche encore à faire (`TODO`).&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="n">Task</span><span class="p">)</span> <span class="ow">and</span> <span class="n">entry</span><span class="o">.</span><span class="n">status</span> <span class="o">==</span> <span class="n">TaskStatus</span><span class="o">.</span><span class="n">TODO</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_year_month</span><span class="p">(</span><span class="n">day</span><span class="p">:</span> <span class="n">date</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Retourne `(année, mois)` d&#39;une date, pratique pour comparer.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">day</span><span class="o">.</span><span class="n">year</span><span class="p">,</span> <span class="n">day</span><span class="o">.</span><span class="n">month</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_first_of_month</span><span class="p">(</span><span class="n">year</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">month</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">date</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Retourne le 1er jour d&#39;un mois.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        year: Année.</span>
+<span class="sd">        month: Mois, de 1 à 12.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        La date du 1er du mois.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        InvalidDateError: Si l&#39;année ou le mois est invalide.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">date</span><span class="p">(</span><span class="n">year</span><span class="p">,</span> <span class="n">month</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OverflowError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">InvalidDateError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Mois invalide : </span><span class="si">{</span><span class="n">year</span><span class="si">!r}</span><span class="s2">-</span><span class="si">{</span><span class="n">month</span><span class="si">!r}</span><span class="s2">.&quot;</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+
+
+<span class="c1"># ----------------------------------------------------------------------</span>
+<span class="c1"># Les vues (lecture seule)</span>
+<span class="c1"># ----------------------------------------------------------------------</span>
+
+
+<div class="viewcode-block" id="DailyLog">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.DailyLog">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">DailyLog</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Vue des entrées d&#39;un jour.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">log_date</span><span class="p">:</span> <span class="n">date</span><span class="p">,</span> <span class="n">entries</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Entry</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Construit la vue d&#39;un jour.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            log_date: Jour concerné.</span>
+<span class="sd">            entries: Entrées de ce jour.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">log_date</span><span class="p">:</span> <span class="n">date</span> <span class="o">=</span> <span class="n">log_date</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">entries</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Entry</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">entries</span><span class="p">)</span>  <span class="c1"># copie de la liste</span>
+
+<div class="viewcode-block" id="DailyLog.get_pending_tasks">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.DailyLog.get_pending_tasks">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_pending_tasks</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Task</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Retourne les tâches encore à faire ce jour-là.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">entries</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="n">Task</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_is_pending</span><span class="p">(</span><span class="n">e</span><span class="p">)]</span></div>
+
+
+<div class="viewcode-block" id="DailyLog.get_entries_by_type">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.DailyLog.get_entries_by_type">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_entries_by_type</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">entry_type</span><span class="p">:</span> <span class="n">EntryType</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Entry</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Retourne les entrées d&#39;un type donné.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            entry_type: Type recherché (tâche, événement ou note).</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Les entrées de ce type.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">entries</span> <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">entry_type</span> <span class="o">==</span> <span class="n">entry_type</span><span class="p">]</span></div>
+</div>
+
+
+
+<div class="viewcode-block" id="MonthlyLog">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.MonthlyLog">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">MonthlyLog</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Vue des entrées d&#39;un mois.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">year</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">month</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">entries</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Entry</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Construit la vue d&#39;un mois.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            year: Année.</span>
+<span class="sd">            month: Mois, de 1 à 12.</span>
+<span class="sd">            entries: Entrées de ce mois.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">year</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">year</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">month</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">month</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">entries</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Entry</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">entries</span><span class="p">)</span>
+
+<div class="viewcode-block" id="MonthlyLog.get_all_entries">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.MonthlyLog.get_all_entries">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_all_entries</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Entry</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Retourne toutes les entrées du mois.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">entries</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="MonthlyLog.get_pending_tasks">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.MonthlyLog.get_pending_tasks">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_pending_tasks</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Task</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Retourne les tâches encore à faire dans le mois.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">entries</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="n">Task</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_is_pending</span><span class="p">(</span><span class="n">e</span><span class="p">)]</span></div>
+
+
+<div class="viewcode-block" id="MonthlyLog.get_daily_logs">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.MonthlyLog.get_daily_logs">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_daily_logs</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="n">date</span><span class="p">,</span> <span class="n">DailyLog</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Regroupe les entrées du mois jour par jour.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Un dictionnaire `date -&gt; DailyLog`, trié par date. Seuls les</span>
+<span class="sd">            jours qui ont des entrées apparaissent.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">entries_by_day</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">date</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="n">Entry</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">entries</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">log_date</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">entries_by_day</span><span class="p">:</span>
+                <span class="n">entries_by_day</span><span class="p">[</span><span class="n">entry</span><span class="o">.</span><span class="n">log_date</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="n">entries_by_day</span><span class="p">[</span><span class="n">entry</span><span class="o">.</span><span class="n">log_date</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
+
+        <span class="n">daily_logs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">date</span><span class="p">,</span> <span class="n">DailyLog</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">day</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">entries_by_day</span><span class="p">):</span>
+            <span class="n">daily_logs</span><span class="p">[</span><span class="n">day</span><span class="p">]</span> <span class="o">=</span> <span class="n">DailyLog</span><span class="p">(</span><span class="n">day</span><span class="p">,</span> <span class="n">entries_by_day</span><span class="p">[</span><span class="n">day</span><span class="p">])</span>
+        <span class="k">return</span> <span class="n">daily_logs</span></div>
+</div>
+
+
+
+<div class="viewcode-block" id="FutureLog">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.FutureLog">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">FutureLog</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Vue des entrées des mois à venir.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">months</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="n">Entry</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Construit le Future Log.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            months: Dictionnaire `(année, mois) -&gt; liste d&#39;entrées`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">months</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="n">Entry</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">entries</span> <span class="ow">in</span> <span class="n">months</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">months</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">entries</span><span class="p">)</span>
+
+<div class="viewcode-block" id="FutureLog.get_entries_for_month">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.FutureLog.get_entries_for_month">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_entries_for_month</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">year</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">month</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Entry</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Retourne les entrées d&#39;un mois (liste vide s&#39;il n&#39;y en a pas).&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">months</span><span class="o">.</span><span class="n">get</span><span class="p">((</span><span class="n">year</span><span class="p">,</span> <span class="n">month</span><span class="p">),</span> <span class="p">[]))</span></div>
+
+
+<div class="viewcode-block" id="FutureLog.get_months">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.FutureLog.get_months">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_months</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Retourne les mois présents, du plus proche au plus lointain.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">months</span><span class="p">)</span></div>
+</div>
+
+
+
+<span class="c1"># ----------------------------------------------------------------------</span>
+<span class="c1"># Collection et Index</span>
+<span class="c1"># ----------------------------------------------------------------------</span>
+
+
+<div class="viewcode-block" id="Collection">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Collection">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">Collection</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Page thématique libre (courses, lectures, etc.).&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">description</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Crée une collection.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            name: Nom de la collection (les espaces autour sont retirés).</span>
+<span class="sd">            description: Description facultative.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EmptyNameError: Si le nom est vide.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">validate_name</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">description</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">description</span></div>
+
+
+
+<div class="viewcode-block" id="Index">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Index">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">Index</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Table des matières du journal.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Crée un index vide.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">references</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+
+<div class="viewcode-block" id="Index.register">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Index.register">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">register</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">location</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Ajoute (ou remplace) une référence.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            label: Libellé affiché dans l&#39;index.</span>
+<span class="sd">            location: Ce que désigne le libellé.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EmptyNameError: Si le libellé ou l&#39;emplacement est vide.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">references</span><span class="p">[</span><span class="n">validate_name</span><span class="p">(</span><span class="n">label</span><span class="p">)]</span> <span class="o">=</span> <span class="n">validate_name</span><span class="p">(</span><span class="n">location</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Index.unregister">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Index.unregister">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">unregister</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Retire une référence. Ne fait rien si elle n&#39;existe pas.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">references</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Index.list_all">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Index.list_all">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">list_all</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Retourne les références `(libellé, emplacement)`, triées.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">references</span><span class="o">.</span><span class="n">items</span><span class="p">())</span></div>
+</div>
+
+
+
+<span class="c1"># ----------------------------------------------------------------------</span>
+<span class="c1"># Le Journal</span>
+<span class="c1"># ----------------------------------------------------------------------</span>
+
+
+<div class="viewcode-block" id="Journal">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">Journal</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Bullet Journal : possède les entrées et les collections.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;Mon Bullet Journal&quot;</span><span class="p">,</span>
+        <span class="n">clock</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">date</span><span class="p">]</span> <span class="o">=</span> <span class="n">date</span><span class="o">.</span><span class="n">today</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Crée un journal vide.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            title: Titre du journal.</span>
+<span class="sd">            clock: Fonction qui donne la date du jour. Dans les tests, on</span>
+<span class="sd">                lui passe une fonction qui retourne toujours la même date.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">title</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">title</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_clock</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">date</span><span class="p">]</span> <span class="o">=</span> <span class="n">clock</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">entries</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Entry</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># entry_id -&gt; entrée</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">collections</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Collection</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># nom -&gt; collection</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="p">:</span> <span class="n">Index</span> <span class="o">=</span> <span class="n">Index</span><span class="p">()</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">today</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">date</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Date du jour selon l&#39;horloge du journal.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clock</span><span class="p">()</span>
+
+    <span class="c1"># --- Méthodes internes (préfixe « _ » : réservées à la classe) -----</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_lookup</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">entry_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Entry</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Retourne l&#39;entrée, ou lève `EntryNotFoundError`.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">entry_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">entries</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">EntryNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Aucune entrée d&#39;identifiant </span><span class="si">{</span><span class="n">entry_id</span><span class="si">!r}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">entries</span><span class="p">[</span><span class="n">entry_id</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_lookup_task</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">entry_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Task</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Retourne la tâche, ou lève une erreur si ce n&#39;est pas une tâche.&quot;&quot;&quot;</span>
+        <span class="n">entry</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lookup</span><span class="p">(</span><span class="n">entry_id</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="n">Task</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">InvalidStateTransitionError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;« </span><span class="si">{</span><span class="n">entry</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> » est de type </span><span class="si">{</span><span class="n">entry</span><span class="o">.</span><span class="n">entry_type</span><span class="o">.</span><span class="n">value</span><span class="si">}</span><span class="s2"> : &quot;</span>
+                <span class="s2">&quot;seule une tâche peut changer d&#39;état.&quot;</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">entry</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_check_collection</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">collection</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Vérifie qu&#39;une collection existe (`None` est toujours accepté).&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">collection</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">collection</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">collections</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">CollectionError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Collection inconnue : </span><span class="si">{</span><span class="n">collection</span><span class="si">!r}</span><span class="s2">.&quot;</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_register</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">entry</span><span class="p">:</span> <span class="n">Entry</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Range une nouvelle entrée dans le journal et la trace en INFO.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">entries</span><span class="p">[</span><span class="n">entry</span><span class="o">.</span><span class="n">entry_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">entry</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+            <span class="s2">&quot;Ajout </span><span class="si">%s</span><span class="s2"> « </span><span class="si">%s</span><span class="s2"> » (</span><span class="si">%s</span><span class="s2">) le </span><span class="si">%s</span><span class="s2">.&quot;</span><span class="p">,</span>
+            <span class="n">entry</span><span class="o">.</span><span class="n">entry_type</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">entry</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">entry</span><span class="o">.</span><span class="n">entry_id</span><span class="p">,</span> <span class="n">entry</span><span class="o">.</span><span class="n">log_date</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_migrate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">task</span><span class="p">:</span> <span class="n">Task</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="n">date</span><span class="p">,</span> <span class="n">scheduled</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Task</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Migre (ou planifie) une tâche vers une date cible.</span>
+
+<span class="sd">        L&#39;ancienne tâche change d&#39;état et une nouvelle tâche `TODO` est</span>
+<span class="sd">        créée à la date cible. Les deux tâches sont liées.</span>
+
+<span class="sd">        Les dates sont vérifiées avant d&#39;appeler cette méthode : ainsi,</span>
+<span class="sd">        en cas d&#39;erreur de date, la tâche d&#39;origine n&#39;a pas été modifiée.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            task: Tâche à migrer.</span>
+<span class="sd">            target: Date de la nouvelle tâche.</span>
+<span class="sd">            scheduled: `True` pour planifier (Future Log), `False` pour</span>
+<span class="sd">                migrer.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            La nouvelle tâche.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">scheduled</span><span class="p">:</span>
+            <span class="n">task</span><span class="o">.</span><span class="n">mark_scheduled</span><span class="p">()</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">task</span><span class="o">.</span><span class="n">mark_migrated</span><span class="p">()</span>
+
+        <span class="n">new_task</span> <span class="o">=</span> <span class="n">Task</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="n">task</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+            <span class="n">description</span><span class="o">=</span><span class="n">task</span><span class="o">.</span><span class="n">description</span><span class="p">,</span>
+            <span class="n">log_date</span><span class="o">=</span><span class="n">target</span><span class="p">,</span>
+            <span class="n">signifier</span><span class="o">=</span><span class="n">task</span><span class="o">.</span><span class="n">signifier</span><span class="p">,</span>
+            <span class="n">collection</span><span class="o">=</span><span class="n">task</span><span class="o">.</span><span class="n">collection</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">task</span><span class="o">.</span><span class="n">migrated_to</span> <span class="o">=</span> <span class="n">new_task</span><span class="o">.</span><span class="n">entry_id</span>
+        <span class="n">new_task</span><span class="o">.</span><span class="n">migrated_from</span> <span class="o">=</span> <span class="n">task</span><span class="o">.</span><span class="n">entry_id</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">entries</span><span class="p">[</span><span class="n">new_task</span><span class="o">.</span><span class="n">entry_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">new_task</span>
+
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+            <span class="s2">&quot;Tâche </span><span class="si">%s</span><span class="s2"> </span><span class="si">%s</span><span class="s2"> : copie </span><span class="si">%s</span><span class="s2"> créée le </span><span class="si">%s</span><span class="s2">.&quot;</span><span class="p">,</span>
+            <span class="n">task</span><span class="o">.</span><span class="n">entry_id</span><span class="p">,</span>
+            <span class="s2">&quot;planifiée&quot;</span> <span class="k">if</span> <span class="n">scheduled</span> <span class="k">else</span> <span class="s2">&quot;migrée&quot;</span><span class="p">,</span>
+            <span class="n">new_task</span><span class="o">.</span><span class="n">entry_id</span><span class="p">,</span>
+            <span class="n">target</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">new_task</span>
+
+    <span class="c1"># --- Ajout ---------------------------------------------------------</span>
+
+<div class="viewcode-block" id="Journal.add_task">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.add_task">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">add_task</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">description</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
+        <span class="n">log_date</span><span class="p">:</span> <span class="n">date</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">signifier</span><span class="p">:</span> <span class="n">Signifier</span> <span class="o">=</span> <span class="n">Signifier</span><span class="o">.</span><span class="n">NONE</span><span class="p">,</span>
+        <span class="n">collection</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Task</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Ajoute une tâche.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            name: Nom de la tâche.</span>
+<span class="sd">            description: Détails facultatifs.</span>
+<span class="sd">            log_date: Jour du log (aujourd&#39;hui par défaut).</span>
+<span class="sd">            signifier: Signifiant éventuel.</span>
+<span class="sd">            collection: Nom d&#39;une collection qui existe déjà.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            La tâche créée, à l&#39;état `TODO`.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EmptyNameError: Si le nom est vide.</span>
+<span class="sd">            InvalidDateError: Si la date est invalide.</span>
+<span class="sd">            CollectionError: Si la collection n&#39;existe pas.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_collection</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">log_date</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">log_date</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">today</span>
+        <span class="n">task</span> <span class="o">=</span> <span class="n">Task</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+            <span class="n">description</span><span class="o">=</span><span class="n">description</span><span class="p">,</span>
+            <span class="n">log_date</span><span class="o">=</span><span class="n">log_date</span><span class="p">,</span>
+            <span class="n">signifier</span><span class="o">=</span><span class="n">signifier</span><span class="p">,</span>
+            <span class="n">collection</span><span class="o">=</span><span class="n">collection</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_register</span><span class="p">(</span><span class="n">task</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">task</span></div>
+
+
+<div class="viewcode-block" id="Journal.add_event">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.add_event">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">add_event</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">event_date</span><span class="p">:</span> <span class="n">date</span><span class="p">,</span>
+        <span class="n">description</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
+        <span class="n">event_time</span><span class="p">:</span> <span class="n">time</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">signifier</span><span class="p">:</span> <span class="n">Signifier</span> <span class="o">=</span> <span class="n">Signifier</span><span class="o">.</span><span class="n">NONE</span><span class="p">,</span>
+        <span class="n">collection</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Event</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Ajoute un événement, rangé dans le log de sa date.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            name: Nom de l&#39;événement.</span>
+<span class="sd">            event_date: Date de l&#39;événement.</span>
+<span class="sd">            description: Détails facultatifs.</span>
+<span class="sd">            event_time: Heure facultative.</span>
+<span class="sd">            signifier: Signifiant éventuel.</span>
+<span class="sd">            collection: Nom d&#39;une collection qui existe déjà.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            L&#39;événement créé.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EmptyNameError: Si le nom est vide.</span>
+<span class="sd">            InvalidDateError: Si la date ou l&#39;heure est invalide.</span>
+<span class="sd">            CollectionError: Si la collection n&#39;existe pas.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_collection</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span>
+        <span class="n">event</span> <span class="o">=</span> <span class="n">Event</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+            <span class="n">event_date</span><span class="o">=</span><span class="n">event_date</span><span class="p">,</span>
+            <span class="n">description</span><span class="o">=</span><span class="n">description</span><span class="p">,</span>
+            <span class="n">event_time</span><span class="o">=</span><span class="n">event_time</span><span class="p">,</span>
+            <span class="n">signifier</span><span class="o">=</span><span class="n">signifier</span><span class="p">,</span>
+            <span class="n">collection</span><span class="o">=</span><span class="n">collection</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_register</span><span class="p">(</span><span class="n">event</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">event</span></div>
+
+
+<div class="viewcode-block" id="Journal.add_note">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.add_note">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">add_note</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">description</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
+        <span class="n">log_date</span><span class="p">:</span> <span class="n">date</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">signifier</span><span class="p">:</span> <span class="n">Signifier</span> <span class="o">=</span> <span class="n">Signifier</span><span class="o">.</span><span class="n">NONE</span><span class="p">,</span>
+        <span class="n">collection</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Note</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Ajoute une note.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            name: Nom de la note.</span>
+<span class="sd">            description: Détails facultatifs.</span>
+<span class="sd">            log_date: Jour du log (aujourd&#39;hui par défaut).</span>
+<span class="sd">            signifier: Signifiant éventuel.</span>
+<span class="sd">            collection: Nom d&#39;une collection qui existe déjà.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            La note créée.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EmptyNameError: Si le nom est vide.</span>
+<span class="sd">            InvalidDateError: Si la date est invalide.</span>
+<span class="sd">            CollectionError: Si la collection n&#39;existe pas.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_collection</span><span class="p">(</span><span class="n">collection</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">log_date</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">log_date</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">today</span>
+        <span class="n">note</span> <span class="o">=</span> <span class="n">Note</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+            <span class="n">description</span><span class="o">=</span><span class="n">description</span><span class="p">,</span>
+            <span class="n">log_date</span><span class="o">=</span><span class="n">log_date</span><span class="p">,</span>
+            <span class="n">signifier</span><span class="o">=</span><span class="n">signifier</span><span class="p">,</span>
+            <span class="n">collection</span><span class="o">=</span><span class="n">collection</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_register</span><span class="p">(</span><span class="n">note</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">note</span></div>
+
+
+    <span class="c1"># --- Lecture -------------------------------------------------------</span>
+
+<div class="viewcode-block" id="Journal.get_entry">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.get_entry">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_entry</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">entry_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Entry</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Retourne une entrée à partir de son identifiant.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            entry_id: Identifiant unique de l&#39;entrée.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            L&#39;entrée correspondante.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EntryNotFoundError: Si l&#39;identifiant est inconnu.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lookup</span><span class="p">(</span><span class="n">entry_id</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Journal.get_pending_tasks">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.get_pending_tasks">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_pending_tasks</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">log_date</span><span class="p">:</span> <span class="n">date</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Task</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Retourne les tâches encore à faire.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            log_date: Si elle est donnée, ne garde que les tâches de ce jour.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Les tâches `TODO`, triées par date puis par création.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            InvalidDateError: Si `log_date` n&#39;est pas une date.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">log_date</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">log_date</span> <span class="o">=</span> <span class="n">validate_date</span><span class="p">(</span><span class="n">log_date</span><span class="p">)</span>
+
+        <span class="n">tasks</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Task</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">entries</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="n">Task</span><span class="p">)</span> <span class="ow">or</span> <span class="n">entry</span><span class="o">.</span><span class="n">status</span> <span class="o">!=</span> <span class="n">TaskStatus</span><span class="o">.</span><span class="n">TODO</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">log_date</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">entry</span><span class="o">.</span><span class="n">log_date</span> <span class="o">!=</span> <span class="n">log_date</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">tasks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">tasks</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">_sort_key</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Journal.find_by_name">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.find_by_name">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">find_by_name</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Entry</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Retourne les entrées portant ce nom (majuscules ignorées).</span>
+
+<span class="sd">        C&#39;est seulement une facilité : la référence reste l&#39;identifiant.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            name: Nom recherché.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Les entrées qui portent exactement ce nom.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">wanted</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span>  <span class="c1"># casefold = minuscules « renforcées »</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">entries</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="o">==</span> <span class="n">wanted</span><span class="p">]</span>
+        <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">_sort_key</span><span class="p">)</span></div>
+
+
+    <span class="c1"># --- Cycle de vie et suppression -----------------------------------</span>
+
+<div class="viewcode-block" id="Journal.complete_task">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.complete_task">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">complete_task</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">entry_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Task</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Termine une tâche.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            entry_id: Identifiant de la tâche.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            La tâche terminée.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EntryNotFoundError: Si l&#39;identifiant est inconnu.</span>
+<span class="sd">            InvalidStateTransitionError: Si l&#39;entrée n&#39;est pas une tâche</span>
+<span class="sd">                à faire.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">task</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lookup_task</span><span class="p">(</span><span class="n">entry_id</span><span class="p">)</span>
+        <span class="n">task</span><span class="o">.</span><span class="n">complete</span><span class="p">()</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Tâche </span><span class="si">%s</span><span class="s2"> terminée.&quot;</span><span class="p">,</span> <span class="n">entry_id</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">task</span></div>
+
+
+<div class="viewcode-block" id="Journal.abandon_task">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.abandon_task">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">abandon_task</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">entry_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Task</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Abandonne une tâche.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            entry_id: Identifiant de la tâche.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            La tâche abandonnée.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EntryNotFoundError: Si l&#39;identifiant est inconnu.</span>
+<span class="sd">            InvalidStateTransitionError: Si l&#39;entrée n&#39;est pas une tâche</span>
+<span class="sd">                à faire.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">task</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lookup_task</span><span class="p">(</span><span class="n">entry_id</span><span class="p">)</span>
+        <span class="n">task</span><span class="o">.</span><span class="n">abandon</span><span class="p">()</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Tâche </span><span class="si">%s</span><span class="s2"> abandonnée.&quot;</span><span class="p">,</span> <span class="n">entry_id</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">task</span></div>
+
+
+<div class="viewcode-block" id="Journal.delete_entry">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.delete_entry">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">delete_entry</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">entry_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Supprime une entrée.</span>
+
+<span class="sd">        Si l&#39;entrée était liée à une autre tâche par une migration, le</span>
+<span class="sd">        lien de cette autre tâche est remis à `None`, pour qu&#39;il ne</span>
+<span class="sd">        pointe pas vers un identifiant qui n&#39;existe plus.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            entry_id: Identifiant de l&#39;entrée.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EntryNotFoundError: Si l&#39;identifiant est inconnu.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">entry</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lookup</span><span class="p">(</span><span class="n">entry_id</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">other</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">entries</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">other</span><span class="p">,</span> <span class="n">Task</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">other</span><span class="o">.</span><span class="n">migrated_to</span> <span class="o">==</span> <span class="n">entry_id</span><span class="p">:</span>
+                    <span class="n">other</span><span class="o">.</span><span class="n">migrated_to</span> <span class="o">=</span> <span class="kc">None</span>
+                <span class="k">if</span> <span class="n">other</span><span class="o">.</span><span class="n">migrated_from</span> <span class="o">==</span> <span class="n">entry_id</span><span class="p">:</span>
+                    <span class="n">other</span><span class="o">.</span><span class="n">migrated_from</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">entries</span><span class="p">[</span><span class="n">entry_id</span><span class="p">]</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Suppression de « </span><span class="si">%s</span><span class="s2"> » (</span><span class="si">%s</span><span class="s2">).&quot;</span><span class="p">,</span> <span class="n">entry</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">entry_id</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Journal.update_entry">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.update_entry">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">update_entry</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">entry_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">description</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
+        <span class="n">signifier</span><span class="p">:</span> <span class="n">Signifier</span> <span class="o">=</span> <span class="n">Signifier</span><span class="o">.</span><span class="n">NONE</span><span class="p">,</span>
+        <span class="n">event_time</span><span class="p">:</span> <span class="n">time</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Entry</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Modifie le nom, la description et le signifiant d&#39;une entrée.</span>
+
+<span class="sd">        Les paramètres décrivent le **nouvel état complet** de ces champs.</span>
+<span class="sd">        L&#39;identifiant, la date du log, la collection et l&#39;état d&#39;une</span>
+<span class="sd">        tâche ne changent pas (pour changer de jour, on migre la tâche).</span>
+
+<span class="sd">        Tout est vérifié avant la première modification : en cas d&#39;erreur,</span>
+<span class="sd">        l&#39;entrée reste exactement comme avant.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            entry_id: Identifiant de l&#39;entrée.</span>
+<span class="sd">            name: Nouveau nom (les espaces autour sont retirés).</span>
+<span class="sd">            description: Nouvelle description (vide pour l&#39;effacer).</span>
+<span class="sd">            signifier: Nouveau signifiant.</span>
+<span class="sd">            event_time: Nouvelle heure, pour un événement seulement</span>
+<span class="sd">                (`None` retire l&#39;heure).</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            L&#39;entrée modifiée.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EntryNotFoundError: Si l&#39;identifiant est inconnu.</span>
+<span class="sd">            EmptyNameError: Si le nouveau nom est vide.</span>
+<span class="sd">            InvalidDateError: Si l&#39;heure est invalide, ou si une heure est</span>
+<span class="sd">                donnée pour une entrée qui n&#39;est pas un événement.</span>
+<span class="sd">            ValueError: Si `signifier` n&#39;est pas un `Signifier`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">entry</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lookup</span><span class="p">(</span><span class="n">entry_id</span><span class="p">)</span>
+
+        <span class="c1"># Étape 1 : tout vérifier, sans rien modifier.</span>
+        <span class="n">new_name</span> <span class="o">=</span> <span class="n">validate_name</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">signifier</span><span class="p">,</span> <span class="n">Signifier</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Signifiant invalide : </span><span class="si">{</span><span class="n">signifier</span><span class="si">!r}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="n">new_time</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="n">Event</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">event_time</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">new_time</span> <span class="o">=</span> <span class="n">validate_time</span><span class="p">(</span><span class="n">event_time</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">event_time</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">InvalidDateError</span><span class="p">(</span><span class="s2">&quot;Seul un événement peut avoir une heure.&quot;</span><span class="p">)</span>
+
+        <span class="c1"># Étape 2 : appliquer les changements.</span>
+        <span class="n">entry</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">new_name</span>
+        <span class="n">entry</span><span class="o">.</span><span class="n">description</span> <span class="o">=</span> <span class="n">description</span>
+        <span class="n">entry</span><span class="o">.</span><span class="n">signifier</span> <span class="o">=</span> <span class="n">signifier</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="n">Event</span><span class="p">):</span>
+            <span class="n">entry</span><span class="o">.</span><span class="n">event_time</span> <span class="o">=</span> <span class="n">new_time</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Entrée </span><span class="si">%s</span><span class="s2"> modifiée : « </span><span class="si">%s</span><span class="s2"> ».&quot;</span><span class="p">,</span> <span class="n">entry_id</span><span class="p">,</span> <span class="n">new_name</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">entry</span></div>
+
+
+    <span class="c1"># --- Migration -----------------------------------------------------</span>
+
+<div class="viewcode-block" id="Journal.migrate_task_to_day">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.migrate_task_to_day">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">migrate_task_to_day</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">entry_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">target_date</span><span class="p">:</span> <span class="n">date</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Task</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Migre une tâche vers un jour postérieur.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            entry_id: Identifiant de la tâche.</span>
+<span class="sd">            target_date: Jour cible, strictement après le jour de la tâche.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            La nouvelle tâche `TODO`, créée à la date cible.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EntryNotFoundError: Si l&#39;identifiant est inconnu.</span>
+<span class="sd">            InvalidDateError: Si la date cible n&#39;est pas postérieure.</span>
+<span class="sd">            InvalidStateTransitionError: Si l&#39;entrée n&#39;est pas une tâche</span>
+<span class="sd">                à faire.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">task</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lookup_task</span><span class="p">(</span><span class="n">entry_id</span><span class="p">)</span>
+        <span class="n">target</span> <span class="o">=</span> <span class="n">validate_date</span><span class="p">(</span><span class="n">target_date</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">target</span> <span class="o">&lt;=</span> <span class="n">task</span><span class="o">.</span><span class="n">log_date</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">InvalidDateError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;La date cible </span><span class="si">{</span><span class="n">target</span><span class="si">}</span><span class="s2"> doit être après le </span><span class="si">{</span><span class="n">task</span><span class="o">.</span><span class="n">log_date</span><span class="si">}</span><span class="s2">.&quot;</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_migrate</span><span class="p">(</span><span class="n">task</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">scheduled</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Journal.migrate_task_to_month">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.migrate_task_to_month">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">migrate_task_to_month</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">entry_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">target_year</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">target_month</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Task</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Migre une tâche vers un mois postérieur.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            entry_id: Identifiant de la tâche.</span>
+<span class="sd">            target_year: Année cible.</span>
+<span class="sd">            target_month: Mois cible, de 1 à 12.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            La nouvelle tâche `TODO`, datée du 1er du mois cible.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EntryNotFoundError: Si l&#39;identifiant est inconnu.</span>
+<span class="sd">            InvalidDateError: Si le mois est invalide ou n&#39;est pas</span>
+<span class="sd">                postérieur au mois de la tâche.</span>
+<span class="sd">            InvalidStateTransitionError: Si l&#39;entrée n&#39;est pas une tâche</span>
+<span class="sd">                à faire.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">task</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lookup_task</span><span class="p">(</span><span class="n">entry_id</span><span class="p">)</span>
+        <span class="n">target</span> <span class="o">=</span> <span class="n">_first_of_month</span><span class="p">(</span><span class="n">target_year</span><span class="p">,</span> <span class="n">target_month</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">_year_month</span><span class="p">(</span><span class="n">target</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">_year_month</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">log_date</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">InvalidDateError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;Le mois cible </span><span class="si">{</span><span class="n">target_year</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">target_month</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2"> doit être &quot;</span>
+                <span class="s2">&quot;après le mois de la tâche.&quot;</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_migrate</span><span class="p">(</span><span class="n">task</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">scheduled</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Journal.schedule_task_to_future">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.schedule_task_to_future">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">schedule_task_to_future</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">entry_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">target_year</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">target_month</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Task</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Planifie une tâche dans le Future Log.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            entry_id: Identifiant de la tâche.</span>
+<span class="sd">            target_year: Année cible.</span>
+<span class="sd">            target_month: Mois cible, de 1 à 12.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            La nouvelle tâche `TODO`, datée du 1er du mois cible.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EntryNotFoundError: Si l&#39;identifiant est inconnu.</span>
+<span class="sd">            InvalidDateError: Si le mois est invalide ou n&#39;est pas</span>
+<span class="sd">                postérieur au mois courant.</span>
+<span class="sd">            InvalidStateTransitionError: Si l&#39;entrée n&#39;est pas une tâche</span>
+<span class="sd">                à faire.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">task</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lookup_task</span><span class="p">(</span><span class="n">entry_id</span><span class="p">)</span>
+        <span class="n">target</span> <span class="o">=</span> <span class="n">_first_of_month</span><span class="p">(</span><span class="n">target_year</span><span class="p">,</span> <span class="n">target_month</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">_year_month</span><span class="p">(</span><span class="n">target</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">_year_month</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">today</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">InvalidDateError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;Le mois cible </span><span class="si">{</span><span class="n">target_year</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">target_month</span><span class="si">:</span><span class="s2">02d</span><span class="si">}</span><span class="s2"> doit être &quot;</span>
+                <span class="s2">&quot;après le mois courant.&quot;</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_migrate</span><span class="p">(</span><span class="n">task</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">scheduled</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Journal.migrate_day">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.migrate_day">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">migrate_day</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="n">date</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="n">date</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Task</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Migre toutes les tâches `TODO` d&#39;un jour.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            source: Jour à vider.</span>
+<span class="sd">            target: Jour cible (le lendemain par défaut).</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Les nouvelles tâches créées (liste vide s&#39;il n&#39;y en a pas).</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            InvalidDateError: Si une date est invalide ou si la cible</span>
+<span class="sd">                n&#39;est pas postérieure à la source.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">source_day</span> <span class="o">=</span> <span class="n">validate_date</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">target</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">target_day</span> <span class="o">=</span> <span class="n">source_day</span> <span class="o">+</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">target_day</span> <span class="o">=</span> <span class="n">validate_date</span><span class="p">(</span><span class="n">target</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">target_day</span> <span class="o">&lt;=</span> <span class="n">source_day</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">InvalidDateError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;La date cible </span><span class="si">{</span><span class="n">target_day</span><span class="si">}</span><span class="s2"> doit être après le </span><span class="si">{</span><span class="n">source_day</span><span class="si">}</span><span class="s2">.&quot;</span>
+            <span class="p">)</span>
+
+        <span class="n">new_tasks</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">task</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_pending_tasks</span><span class="p">(</span><span class="n">source_day</span><span class="p">):</span>
+            <span class="n">new_tasks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_migrate</span><span class="p">(</span><span class="n">task</span><span class="p">,</span> <span class="n">target_day</span><span class="p">,</span> <span class="n">scheduled</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">new_tasks</span></div>
+
+
+<div class="viewcode-block" id="Journal.migrate_month">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.migrate_month">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">migrate_month</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">year</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">month</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Task</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Migre toutes les tâches `TODO` d&#39;un mois vers le mois suivant.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            year: Année du mois à vider.</span>
+<span class="sd">            month: Mois à vider, de 1 à 12.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Les nouvelles tâches, datées du 1er du mois suivant.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            InvalidDateError: Si l&#39;année ou le mois est invalide.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">_first_of_month</span><span class="p">(</span><span class="n">year</span><span class="p">,</span> <span class="n">month</span><span class="p">)</span>  <span class="c1"># sert seulement à vérifier les valeurs</span>
+        <span class="k">if</span> <span class="n">month</span> <span class="o">==</span> <span class="mi">12</span><span class="p">:</span>
+            <span class="n">target</span> <span class="o">=</span> <span class="n">date</span><span class="p">(</span><span class="n">year</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">target</span> <span class="o">=</span> <span class="n">date</span><span class="p">(</span><span class="n">year</span><span class="p">,</span> <span class="n">month</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+
+        <span class="n">new_tasks</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">task</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_pending_tasks</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">_year_month</span><span class="p">(</span><span class="n">task</span><span class="o">.</span><span class="n">log_date</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="n">year</span><span class="p">,</span> <span class="n">month</span><span class="p">):</span>
+                <span class="n">new_tasks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_migrate</span><span class="p">(</span><span class="n">task</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">scheduled</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">new_tasks</span></div>
+
+
+    <span class="c1"># --- Vues ----------------------------------------------------------</span>
+
+<div class="viewcode-block" id="Journal.get_daily_log">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.get_daily_log">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_daily_log</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">log_date</span><span class="p">:</span> <span class="n">date</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">DailyLog</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Construit le log d&#39;un jour.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            log_date: Jour demandé.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            La vue du jour (elle peut être vide).</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            InvalidDateError: Si `log_date` n&#39;est pas une date.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">day</span> <span class="o">=</span> <span class="n">validate_date</span><span class="p">(</span><span class="n">log_date</span><span class="p">)</span>
+        <span class="n">entries</span> <span class="o">=</span> <span class="p">[</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">entries</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">log_date</span> <span class="o">==</span> <span class="n">day</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">DailyLog</span><span class="p">(</span><span class="n">day</span><span class="p">,</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">entries</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">_sort_key</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="Journal.get_monthly_log">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.get_monthly_log">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_monthly_log</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">year</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">month</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MonthlyLog</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Construit le log d&#39;un mois.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            year: Année.</span>
+<span class="sd">            month: Mois, de 1 à 12.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            La vue du mois (elle peut être vide).</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            InvalidDateError: Si l&#39;année ou le mois est invalide.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">_first_of_month</span><span class="p">(</span><span class="n">year</span><span class="p">,</span> <span class="n">month</span><span class="p">)</span>  <span class="c1"># sert seulement à vérifier les valeurs</span>
+        <span class="n">entries</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">entries</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">_year_month</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">log_date</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="n">year</span><span class="p">,</span> <span class="n">month</span><span class="p">)</span>
+        <span class="p">]</span>
+        <span class="k">return</span> <span class="n">MonthlyLog</span><span class="p">(</span><span class="n">year</span><span class="p">,</span> <span class="n">month</span><span class="p">,</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">entries</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">_sort_key</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="Journal.get_future_log">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.get_future_log">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_future_log</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FutureLog</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Construit le Future Log.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Les entrées des mois situés après le mois courant, regroupées</span>
+<span class="sd">            par mois.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">current_month</span> <span class="o">=</span> <span class="n">_year_month</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">today</span><span class="p">)</span>
+        <span class="n">months</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="n">Entry</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">entries</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="n">_sort_key</span><span class="p">):</span>
+            <span class="n">month</span> <span class="o">=</span> <span class="n">_year_month</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">log_date</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">month</span> <span class="o">&gt;</span> <span class="n">current_month</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">month</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">months</span><span class="p">:</span>
+                    <span class="n">months</span><span class="p">[</span><span class="n">month</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+                <span class="n">months</span><span class="p">[</span><span class="n">month</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">FutureLog</span><span class="p">(</span><span class="n">months</span><span class="p">)</span></div>
+
+
+    <span class="c1"># --- Collections ---------------------------------------------------</span>
+
+<div class="viewcode-block" id="Journal.create_collection">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.create_collection">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">create_collection</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">description</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Collection</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Crée une collection et l&#39;inscrit dans l&#39;index.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            name: Nom de la collection.</span>
+<span class="sd">            description: Description facultative.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            La collection créée.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EmptyNameError: Si le nom est vide.</span>
+<span class="sd">            CollectionError: Si le nom est déjà pris.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">collection</span> <span class="o">=</span> <span class="n">Collection</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">description</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">collection</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">collections</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">CollectionError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;La collection </span><span class="si">{</span><span class="n">collection</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> existe déjà.&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">collections</span><span class="p">[</span><span class="n">collection</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">collection</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">collection</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">COLLECTION_LOCATION</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Collection « </span><span class="si">%s</span><span class="s2"> » créée.&quot;</span><span class="p">,</span> <span class="n">collection</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">collection</span></div>
+
+
+<div class="viewcode-block" id="Journal.add_to_collection">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.add_to_collection">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">add_to_collection</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">entry_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Range une entrée dans une collection.</span>
+
+<span class="sd">        Une entrée appartient à une seule collection au maximum : si elle</span>
+<span class="sd">        en avait déjà une, elle est déplacée.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            entry_id: Identifiant de l&#39;entrée.</span>
+<span class="sd">            name: Nom de la collection.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EntryNotFoundError: Si l&#39;identifiant est inconnu.</span>
+<span class="sd">            CollectionError: Si la collection n&#39;existe pas.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">entry</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lookup</span><span class="p">(</span><span class="n">entry_id</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_collection</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">entry</span><span class="o">.</span><span class="n">collection</span> <span class="o">=</span> <span class="n">name</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Entrée </span><span class="si">%s</span><span class="s2"> ajoutée à « </span><span class="si">%s</span><span class="s2"> ».&quot;</span><span class="p">,</span> <span class="n">entry_id</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Journal.remove_from_collection">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.remove_from_collection">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">remove_from_collection</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">entry_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Sort une entrée de sa collection (rien ne se passe si elle n&#39;en a pas).</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            entry_id: Identifiant de l&#39;entrée.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            EntryNotFoundError: Si l&#39;identifiant est inconnu.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">entry</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lookup</span><span class="p">(</span><span class="n">entry_id</span><span class="p">)</span>
+        <span class="n">entry</span><span class="o">.</span><span class="n">collection</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Entrée </span><span class="si">%s</span><span class="s2"> retirée de sa collection.&quot;</span><span class="p">,</span> <span class="n">entry_id</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Journal.get_collection_entries">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.get_collection_entries">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_collection_entries</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Entry</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Retourne les entrées d&#39;une collection.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            name: Nom de la collection.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Les entrées, triées par date puis par création.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            CollectionError: Si la collection n&#39;existe pas.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_collection</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">entries</span> <span class="o">=</span> <span class="p">[</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">entries</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">collection</span> <span class="o">==</span> <span class="n">name</span><span class="p">]</span>
+        <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">entries</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">_sort_key</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="Journal.delete_collection">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.delete_collection">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">delete_collection</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Supprime une collection. Ses entrées sont conservées.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            name: Nom de la collection.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            CollectionError: Si la collection n&#39;existe pas.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_collection</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">entries</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">collection</span> <span class="o">==</span> <span class="n">name</span><span class="p">:</span>
+                <span class="n">entry</span><span class="o">.</span><span class="n">collection</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">collections</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Collection « </span><span class="si">%s</span><span class="s2"> » supprimée.&quot;</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span></div>
+
+
+    <span class="c1"># --- Recherche -----------------------------------------------------</span>
+
+<div class="viewcode-block" id="Journal.search">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.search">[docs]</a>
+    <span class="nd">@_log_errors</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">search</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">query</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">entry_type</span><span class="p">:</span> <span class="n">EntryType</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">status</span><span class="p">:</span> <span class="n">TaskStatus</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">signifier</span><span class="p">:</span> <span class="n">Signifier</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">start_date</span><span class="p">:</span> <span class="n">date</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">end_date</span><span class="p">:</span> <span class="n">date</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Entry</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Recherche des entrées. Les filtres se combinent (ET logique).</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            query: Texte cherché dans le nom et la description, sans tenir</span>
+<span class="sd">                compte de la casse.</span>
+<span class="sd">            entry_type: Type d&#39;entrée voulu.</span>
+<span class="sd">            status: État de tâche voulu. Ce filtre ne concerne que les</span>
+<span class="sd">                tâches : quand il est donné, les événements et les notes</span>
+<span class="sd">                n&#39;apparaissent pas dans les résultats.</span>
+<span class="sd">            signifier: Signifiant voulu.</span>
+<span class="sd">            start_date: Premier jour inclus.</span>
+<span class="sd">            end_date: Dernier jour inclus.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Les entrées trouvées, triées par `log_date` puis `created_at`.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            InvalidDateError: Si une date est invalide ou si `start_date`</span>
+<span class="sd">                est après `end_date`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">start_date</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">start_date</span> <span class="o">=</span> <span class="n">validate_date</span><span class="p">(</span><span class="n">start_date</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">end_date</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">end_date</span> <span class="o">=</span> <span class="n">validate_date</span><span class="p">(</span><span class="n">end_date</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">start_date</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">end_date</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">start_date</span> <span class="o">&gt;</span> <span class="n">end_date</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">InvalidDateError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">&quot;Le début </span><span class="si">{</span><span class="n">start_date</span><span class="si">}</span><span class="s2"> est après la fin </span><span class="si">{</span><span class="n">end_date</span><span class="si">}</span><span class="s2">.&quot;</span>
+                <span class="p">)</span>
+
+        <span class="n">results</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">entries</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+            <span class="c1"># Pour chaque filtre donné, on écarte l&#39;entrée qui ne convient pas.</span>
+            <span class="k">if</span> <span class="n">query</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">query</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+                <span class="n">text</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">entry</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">entry</span><span class="o">.</span><span class="n">description</span><span class="si">}</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">query</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">text</span><span class="p">:</span>
+                    <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">entry_type</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">entry</span><span class="o">.</span><span class="n">entry_type</span> <span class="o">!=</span> <span class="n">entry_type</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">status</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="n">Task</span><span class="p">)</span> <span class="ow">or</span> <span class="n">entry</span><span class="o">.</span><span class="n">status</span> <span class="o">!=</span> <span class="n">status</span><span class="p">:</span>
+                    <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">signifier</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">entry</span><span class="o">.</span><span class="n">signifier</span> <span class="o">!=</span> <span class="n">signifier</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">start_date</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">entry</span><span class="o">.</span><span class="n">log_date</span> <span class="o">&lt;</span> <span class="n">start_date</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">end_date</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">entry</span><span class="o">.</span><span class="n">log_date</span> <span class="o">&gt;</span> <span class="n">end_date</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">_sort_key</span><span class="p">)</span></div>
+
+
+    <span class="c1"># --- Sérialisation -------------------------------------------------</span>
+
+<div class="viewcode-block" id="Journal.to_dict">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.to_dict">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">to_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Transforme le journal en dictionnaire compatible JSON.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Un dictionnaire au format décrit dans `CONTRAT.md`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">entries</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">entries</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="n">_sort_key</span><span class="p">)</span>
+        <span class="n">collections</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">collection</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">collections</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+            <span class="n">collections</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">collection</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="n">collection</span><span class="o">.</span><span class="n">description</span><span class="p">}</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">&quot;version&quot;</span><span class="p">:</span> <span class="n">SCHEMA_VERSION</span><span class="p">,</span>
+            <span class="s2">&quot;title&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">title</span><span class="p">,</span>
+            <span class="s2">&quot;entries&quot;</span><span class="p">:</span> <span class="p">[</span><span class="n">entry</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">entries</span><span class="p">],</span>
+            <span class="s2">&quot;collections&quot;</span><span class="p">:</span> <span class="n">collections</span><span class="p">,</span>
+            <span class="s2">&quot;index&quot;</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">references</span><span class="p">),</span>
+        <span class="p">}</span></div>
+
+
+<div class="viewcode-block" id="Journal.from_dict">
+<a class="viewcode-back" href="../../api/journal.html#bujo.journal.Journal.from_dict">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">from_dict</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">clock</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">date</span><span class="p">]</span> <span class="o">=</span> <span class="n">date</span><span class="o">.</span><span class="n">today</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Journal</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Reconstruit un journal à partir d&#39;un dictionnaire.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            data: Dictionnaire produit par `to_dict` (ou lu dans un JSON).</span>
+<span class="sd">            clock: Horloge du nouveau journal.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Le journal reconstruit.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            PersistenceError: Si les données sont invalides : mauvais</span>
+<span class="sd">                type, clé manquante, version inconnue, entrée corrompue,</span>
+<span class="sd">                identifiant en double ou collection inconnue.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_load</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">clock</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="n">EmptyNameError</span><span class="p">,</span> <span class="n">InvalidDateError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="c1"># Un nom vide ou une date fausse dans le fichier = fichier invalide.</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">&quot;Journal illisible : </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">PersistenceError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Données invalides : </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+        <span class="k">except</span> <span class="n">PersistenceError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">&quot;Journal illisible : </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span>
+            <span class="k">raise</span></div>
+
+
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_load</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">clock</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">date</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Journal</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Vérifie les données puis construit le journal.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">PersistenceError</span><span class="p">(</span><span class="s2">&quot;Les données du journal doivent être un objet.&quot;</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;version&quot;</span><span class="p">,</span> <span class="s2">&quot;title&quot;</span><span class="p">,</span> <span class="s2">&quot;entries&quot;</span><span class="p">,</span> <span class="s2">&quot;collections&quot;</span><span class="p">,</span> <span class="s2">&quot;index&quot;</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">data</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">PersistenceError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Clé manquante : </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">data</span><span class="p">[</span><span class="s2">&quot;version&quot;</span><span class="p">]</span> <span class="o">!=</span> <span class="n">SCHEMA_VERSION</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">PersistenceError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Version inconnue : </span><span class="si">{</span><span class="n">data</span><span class="p">[</span><span class="s1">&#39;version&#39;</span><span class="p">]</span><span class="si">!r}</span><span class="s2">.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">&quot;title&quot;</span><span class="p">],</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">PersistenceError</span><span class="p">(</span><span class="s2">&quot;Le titre doit être une chaîne de caractères.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">&quot;entries&quot;</span><span class="p">],</span> <span class="nb">list</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">PersistenceError</span><span class="p">(</span><span class="s2">&quot;« entries » doit être une liste.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">&quot;collections&quot;</span><span class="p">],</span> <span class="nb">list</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">PersistenceError</span><span class="p">(</span><span class="s2">&quot;« collections » doit être une liste.&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="s2">&quot;index&quot;</span><span class="p">],</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">PersistenceError</span><span class="p">(</span><span class="s2">&quot;« index » doit être un objet.&quot;</span><span class="p">)</span>
+
+        <span class="n">journal</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="n">data</span><span class="p">[</span><span class="s2">&quot;title&quot;</span><span class="p">],</span> <span class="n">clock</span><span class="o">=</span><span class="n">clock</span><span class="p">)</span>
+
+        <span class="c1"># On charge les collections avant les entrées, pour pouvoir vérifier</span>
+        <span class="c1"># que chaque entrée référence une collection qui existe.</span>
+        <span class="k">for</span> <span class="n">raw</span> <span class="ow">in</span> <span class="n">data</span><span class="p">[</span><span class="s2">&quot;collections&quot;</span><span class="p">]:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">&quot;name&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">raw</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">PersistenceError</span><span class="p">(</span><span class="s2">&quot;Collection invalide.&quot;</span><span class="p">)</span>
+            <span class="n">collection</span> <span class="o">=</span> <span class="n">Collection</span><span class="p">(</span><span class="n">raw</span><span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">],</span> <span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;description&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">collection</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">journal</span><span class="o">.</span><span class="n">collections</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">PersistenceError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Collection en double : </span><span class="si">{</span><span class="n">collection</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">.&quot;</span><span class="p">)</span>
+            <span class="n">journal</span><span class="o">.</span><span class="n">collections</span><span class="p">[</span><span class="n">collection</span><span class="o">.</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">collection</span>
+
+        <span class="k">for</span> <span class="n">raw</span> <span class="ow">in</span> <span class="n">data</span><span class="p">[</span><span class="s2">&quot;entries&quot;</span><span class="p">]:</span>
+            <span class="n">entry</span> <span class="o">=</span> <span class="n">Entry</span><span class="o">.</span><span class="n">from_dict</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">entry_id</span> <span class="ow">in</span> <span class="n">journal</span><span class="o">.</span><span class="n">entries</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">PersistenceError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Identifiant en double : </span><span class="si">{</span><span class="n">entry</span><span class="o">.</span><span class="n">entry_id</span><span class="si">!r}</span><span class="s2">.&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">collection</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">entry</span><span class="o">.</span><span class="n">collection</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">journal</span><span class="o">.</span><span class="n">collections</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">PersistenceError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">&quot;L&#39;entrée </span><span class="si">{</span><span class="n">entry</span><span class="o">.</span><span class="n">entry_id</span><span class="si">!r}</span><span class="s2"> référence une collection &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;inconnue : </span><span class="si">{</span><span class="n">entry</span><span class="o">.</span><span class="n">collection</span><span class="si">!r}</span><span class="s2">.&quot;</span>
+                <span class="p">)</span>
+            <span class="n">journal</span><span class="o">.</span><span class="n">entries</span><span class="p">[</span><span class="n">entry</span><span class="o">.</span><span class="n">entry_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">entry</span>
+
+        <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">location</span> <span class="ow">in</span> <span class="n">data</span><span class="p">[</span><span class="s2">&quot;index&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">location</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="n">PersistenceError</span><span class="p">(</span><span class="s2">&quot;Référence d&#39;index invalide.&quot;</span><span class="p">)</span>
+            <span class="n">journal</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="n">location</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">journal</span></div>
+
+</pre></div>
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+<h1 class="logo"><a href="../../index.html">Bullet Journal (bujo)</a></h1>
+
+
+
+
+
+
+
+
+
+<search id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="../../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">Sommaire</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../utilisation.html">Utilisation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../interface.html">Interface graphique</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api.html">Référence de l’API</a></li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="../../index.html">Documentation overview</a><ul>
+  <li><a href="../index.html">Code du module</a><ul>
+  </ul></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &#169;2026, Manohisoa MBELO NDRIAMANAMPY, Joseph KOUTO-MESSAN, Shems BOUDJEBINA.
+      
+      |
+      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 9.1.0</a>
+      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 1.0.0</a>
+      
+    </div>
+
+    
+
+    
+  </body>
+</html>

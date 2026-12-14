@@ -651,6 +651,30 @@ def add_entry(key: str, fixed_collection: str | None) -> None:
     run_action(action, f"« {name.strip()} » ajouté.")
 
 
+def edit_entry(entry_id: str, key: str) -> None:
+    """Enregistre les modifications faites dans le formulaire d'une entrée.
+
+    Args:
+        entry_id: Identifiant de l'entrée modifiée.
+        key: Préfixe des clés des champs du formulaire de modification.
+    """
+    state = st.session_state
+    journal = get_journal()
+    name = state[f"{key}-edit-name"]
+    description = state[f"{key}-edit-description"]
+    signifier = SIGNIFIERS[state[f"{key}-edit-signifier"]]
+    # La case « heure » n'existe que pour les événements.
+    has_time = state.get(f"{key}-edit-has-time", False)
+    event_time = state[f"{key}-edit-time"] if has_time else None
+
+    run_action(
+        lambda: journal.update_entry(
+            entry_id, name, description, signifier, event_time
+        ),
+        f"« {name.strip()} » modifié.",
+    )
+
+
 def migrate_to_day(entry_id: str, key: str) -> None:
     """Migre une tâche vers le jour choisi dans son menu.
 
@@ -701,7 +725,7 @@ def render_actions(entry: Entry, key: str) -> None:
     """Affiche les boutons d'action d'une entrée.
 
     Une tâche à faire propose : terminer, abandonner, migrer (``>``) et
-    planifier (``<``). Toute entrée peut être supprimée.
+    planifier (``<``). Toute entrée peut être modifiée ou supprimée.
 
     Args:
         entry: Entrée concernée.
@@ -760,6 +784,8 @@ def render_actions(entry: Entry, key: str) -> None:
                         on_click=schedule_to_month,
                         args=(entry_id, f"{key}-schedule-date"),
                     )
+        with st.popover(":material/edit:", help="Modifier"):
+            edit_form(entry, key)
         st.button(
             ":material/delete:",
             key=f"{key}-delete",
@@ -767,6 +793,50 @@ def render_actions(entry: Entry, key: str) -> None:
             on_click=run_action,
             args=(lambda: journal.delete_entry(entry_id),
                   "Entrée supprimée."),
+        )
+
+
+def edit_form(entry: Entry, key: str) -> None:
+    """Affiche le formulaire de modification d'une entrée.
+
+    Les champs sont préremplis avec les valeurs actuelles. On peut changer
+    le nom, la description, le signifiant et, pour un événement, l'heure.
+    Pour changer une tâche de jour, on utilise la migration.
+
+    Args:
+        entry: Entrée à modifier.
+        key: Préfixe unique des clés des champs.
+    """
+    signifiers = list(SIGNIFIERS.values())
+    with st.form(f"{key}-edit-form", border=False):
+        st.text_input("Nom", value=entry.name, key=f"{key}-edit-name")
+        st.text_input(
+            "Description (facultative)",
+            value=entry.description,
+            key=f"{key}-edit-description",
+        )
+        st.selectbox(
+            "Signifiant",
+            list(SIGNIFIERS),
+            index=signifiers.index(entry.signifier),
+            key=f"{key}-edit-signifier",
+        )
+        if isinstance(entry, Event):
+            st.checkbox(
+                "Événement avec une heure",
+                value=entry.event_time is not None,
+                key=f"{key}-edit-has-time",
+            )
+            st.time_input(
+                "Heure",
+                value=entry.event_time or time(9, 0),
+                key=f"{key}-edit-time",
+            )
+        st.form_submit_button(
+            "Enregistrer",
+            type="primary",
+            on_click=edit_entry,
+            args=(entry.entry_id, key),
         )
 
 

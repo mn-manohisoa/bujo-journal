@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+
+<html lang="fr" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Installation &#8212; Bullet Journal (bujo)</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=5ecbeea2" />
+    <link rel="stylesheet" type="text/css" href="_static/basic.css?v=b08954a9" />
+    <link rel="stylesheet" type="text/css" href="_static/alabaster.css?v=27fed22d" />
+    <script src="_static/documentation_options.js?v=740f9163"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/translations.js?v=e6b791cb"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Recherche" href="search.html" />
+    <link rel="next" title="Utilisation" href="utilisation.html" />
+    <link rel="prev" title="Bullet Journal (bujo)" href="index.html" />
+   
+  <link rel="stylesheet" href="_static/custom.css" type="text/css" />
+  
+
+  
+  
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <section id="installation">
+<h1>Installation<a class="headerlink" href="#installation" title="Lien vers cette rubrique">¶</a></h1>
+<p>Prérequis : Python 3.10 ou plus. La seule dépendance d’exécution est
+<code class="docutils literal notranslate"><span class="pre">cryptography</span></code> (chiffrement des journaux). L’interface graphique demande
+aussi <code class="docutils literal notranslate"><span class="pre">streamlit</span></code>. Les outils de développement (tests, qualité,
+documentation) sont listés dans <code class="docutils literal notranslate"><span class="pre">requirements.txt</span></code> et
+<code class="docutils literal notranslate"><span class="pre">environment.yml</span></code>.</p>
+<section id="depuis-pypi">
+<h2>Depuis PyPI<a class="headerlink" href="#depuis-pypi" title="Lien vers cette rubrique">¶</a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>bujo-journal-ing1<span class="w">          </span><span class="c1"># bibliothèque seule</span>
+pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;bujo-journal-ing1[gui]&quot;</span><span class="w">   </span><span class="c1"># avec l&#39;interface Streamlit</span>
+</pre></div>
+</div>
+<p>Le paquet s’importe sous le nom <code class="docutils literal notranslate"><span class="pre">bujo</span></code>.</p>
+</section>
+<section id="recuperer-le-projet">
+<h2>Récupérer le projet<a class="headerlink" href="#recuperer-le-projet" title="Lien vers cette rubrique">¶</a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/mn-manohisoa/bujo-journal.git
+<span class="nb">cd</span><span class="w"> </span>bujo-journal
+</pre></div>
+</div>
+</section>
+<section id="creer-l-environnement">
+<h2>Créer l’environnement<a class="headerlink" href="#creer-l-environnement" title="Lien vers cette rubrique">¶</a></h2>
+<p>Avec <code class="docutils literal notranslate"><span class="pre">pip</span></code> :</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>.venv
+<span class="nb">source</span><span class="w"> </span>.venv/bin/activate<span class="w">        </span><span class="c1"># Windows : .venv\Scripts\activate</span>
+pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>requirements.txt
+</pre></div>
+</div>
+<p>Avec <code class="docutils literal notranslate"><span class="pre">conda</span></code> :</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>conda<span class="w"> </span>env<span class="w"> </span>create<span class="w"> </span>-f<span class="w"> </span>environment.yml
+</pre></div>
+</div>
+</section>
+<section id="verifier-l-installation">
+<h2>Vérifier l’installation<a class="headerlink" href="#verifier-l-installation" title="Lien vers cette rubrique">¶</a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pytest
+flake8<span class="w"> </span>bujo<span class="w"> </span>app<span class="w"> </span>tests<span class="w"> </span>examples
+pydocstyle<span class="w"> </span>bujo<span class="w"> </span>app<span class="w"> </span>tests<span class="w"> </span>examples
+</pre></div>
+</div>
+</section>
+<section id="generer-cette-documentation">
+<h2>Générer cette documentation<a class="headerlink" href="#generer-cette-documentation" title="Lien vers cette rubrique">¶</a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sphinx-build<span class="w"> </span>-W<span class="w"> </span>-b<span class="w"> </span>html<span class="w"> </span>docs<span class="w"> </span>docs/_build/html
+</pre></div>
+</div>
+<p>L’option <code class="docutils literal notranslate"><span class="pre">-W</span></code> transforme tout avertissement en erreur : la documentation
+doit se générer sans aucun avertissement. Le résultat s’ouvre dans
+<code class="docutils literal notranslate"><span class="pre">docs/_build/html/index.html</span></code>.</p>
+</section>
+</section>
+
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+<h1 class="logo"><a href="index.html">Bullet Journal (bujo)</a></h1>
+
+
+
+
+
+
+
+
+
+<search id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">Sommaire</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Installation</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#depuis-pypi">Depuis PyPI</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#recuperer-le-projet">Récupérer le projet</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#creer-l-environnement">Créer l’environnement</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#verifier-l-installation">Vérifier l’installation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#generer-cette-documentation">Générer cette documentation</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="utilisation.html">Utilisation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="interface.html">Interface graphique</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">Référence de l’API</a></li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="index.html">Documentation overview</a><ul>
+      <li>Previous: <a href="index.html" title="Chapitre précédent">Bullet Journal (bujo)</a></li>
+      <li>Next: <a href="utilisation.html" title="Chapitre suivant">Utilisation</a></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &#169;2026, Manohisoa MBELO NDRIAMANAMPY, Joseph KOUTO-MESSAN, Shems BOUDJEBINA.
+      
+      |
+      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 9.1.0</a>
+      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 1.0.0</a>
+      
+      |
+      <a href="_sources/installation.rst.txt"
+          rel="nofollow">Page source</a>
+    </div>
+
+    
+
+    
+  </body>
+</html>
