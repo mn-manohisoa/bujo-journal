@@ -1,6 +1,6 @@
 # Contrat de nommage et d'architecture : projet Bullet Journal (bujo)
 
-Équipe : Manohisoa, Joseph, Shems.
+Équipe : Manohisoa MBELO NDRIAMANAMPY, Joseph KOUTO-MESSAN, Shems BOUDJEBINA.
 
 Ce contrat décrit le projet **tel qu'il est livré** (version 1.0.1 et
 suivantes). Il fait foi pour les noms, les signatures et les règles métier.
@@ -27,7 +27,6 @@ bujo-journal/
 │   ├── logger.py                Manohisoa : debug.log et error.log
 │   └── py.typed                 marqueur PEP 561 (paquet typé)
 ├── app/streamlit_app.py         Joseph : interface web Streamlit
-├── .streamlit/config.toml       Joseph : thème de l'interface
 ├── tests/
 │   ├── conftest.py              Manohisoa : fixtures communes (date fixe)
 │   ├── test_models.py           Joseph : models.py et exceptions.py
@@ -38,12 +37,15 @@ bujo-journal/
 │   ├── test_logger.py           Manohisoa
 │   └── test_gui.py              Joseph : interface pilotée par AppTest
 ├── docs/                        Joseph : documentation Sphinx (images/ : captures)
+│   └── _build/html/             Manohisoa : documentation HTML compilée (versionnée)
 ├── examples/demo.py             Manohisoa : scénario d'utilisation, régénère logs/
 ├── logs/                        versionné (debug.log, error.log)
+├── data/                        ignoré par Git/Docker (comptes locaux users.json et *.bujo.enc)
 ├── Dockerfile, .dockerignore    Manohisoa
 ├── pyproject.toml               Manohisoa : métadonnées et dépendances du paquet
 ├── requirements.txt, environment.yml, .flake8, .pydocstyle, .gitignore   Manohisoa
-├── README.md, CHANGELOG.md, LICENSE   Joseph
+├── README.md                    Manohisoa
+├── CHANGELOG.md, LICENSE        Joseph
 └── CONTRAT_NOMMAGE.md, GUIDE_EQUIPE.md   toute l'équipe
 ```
 
@@ -57,6 +59,8 @@ Choix techniques communs :
   optionnelle (`pip install "bujo-journal-ing1[gui]"`).
 - La version est définie à un seul endroit : `__version__` dans
   `bujo/__init__.py`. `pyproject.toml` la lit automatiquement.
+- Dossiers générés : `data/` est ignoré dans `.gitignore` et `.dockerignore` ;
+  `logs/` et `docs/_build/html/` sont volontairement versionnés.
 
 ## 2. Règles métier (communes à tous)
 
