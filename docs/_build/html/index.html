@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+
+<html lang="fr" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Bullet Journal (bujo) &#8212; Bullet Journal (bujo)</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=5ecbeea2" />
+    <link rel="stylesheet" type="text/css" href="_static/basic.css?v=b08954a9" />
+    <link rel="stylesheet" type="text/css" href="_static/alabaster.css?v=27fed22d" />
+    <script src="_static/documentation_options.js?v=a1a25f23"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/translations.js?v=e6b791cb"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Recherche" href="search.html" />
+    <link rel="next" title="Installation" href="installation.html" />
+   
+  <link rel="stylesheet" href="_static/custom.css" type="text/css" />
+  
+
+  
+  
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <section id="bullet-journal-bujo">
+<h1>Bullet Journal (bujo)<a class="headerlink" href="#bullet-journal-bujo" title="Lien vers cette rubrique">¶</a></h1>
+<p><code class="docutils literal notranslate"><span class="pre">bujo</span></code> est le moteur Python d’un Bullet Journal : une bibliothèque de
+classes et de fonctions réutilisables qui permet de tenir un journal selon
+la méthode du <em>rapid logging</em>. Une interface graphique Streamlit, avec
+comptes utilisateurs et journaux chiffrés, est fournie à part dans
+<code class="docutils literal notranslate"><span class="pre">app/streamlit_app.py</span></code>.</p>
+<p>Fonctionnalités principales :</p>
+<ul class="simple">
+<li><p>trois types d’entrées : tâches (<code class="docutils literal notranslate"><span class="pre">•</span></code>), événements (<code class="docutils literal notranslate"><span class="pre">○</span></code>) et notes
+(<code class="docutils literal notranslate"><span class="pre">–</span></code>) ;</p></li>
+<li><p>cycle de vie des tâches : à faire (<code class="docutils literal notranslate"><span class="pre">•</span></code>), terminée (<code class="docutils literal notranslate"><span class="pre">×</span></code>), migrée
+(<code class="docutils literal notranslate"><span class="pre">&gt;</span></code>), planifiée (<code class="docutils literal notranslate"><span class="pre">&lt;</span></code>), abandonnée (nom barré) ;</p></li>
+<li><p>rangement des entrées par jour, par mois, dans le futur ou dans des
+collections ;</p></li>
+<li><p>migration des tâches non terminées ;</p></li>
+<li><p>recherche par texte, type, état, signifiant et période ;</p></li>
+<li><p>sauvegarde et rechargement du journal en JSON, export Markdown ;</p></li>
+<li><p>comptes multi-utilisateurs : mots de passe hachés (PBKDF2) et journaux
+chiffrés (Fernet) ;</p></li>
+<li><p>interface graphique : vues jour, mois et collections.</p></li>
+</ul>
+<div class="toctree-wrapper compound">
+<p class="caption" role="heading"><span class="caption-text">Sommaire</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#depuis-pypi">Depuis PyPI</a></li>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#recuperer-le-projet">Récupérer le projet</a></li>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#creer-l-environnement">Créer l’environnement</a></li>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#verifier-l-installation">Vérifier l’installation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="installation.html#generer-cette-documentation">Générer cette documentation</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="utilisation.html">Utilisation</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="utilisation.html#creer-des-entrees">Créer des entrées</a></li>
+<li class="toctree-l2"><a class="reference internal" href="utilisation.html#faire-evoluer-une-tache">Faire évoluer une tâche</a></li>
+<li class="toctree-l2"><a class="reference internal" href="utilisation.html#serialiser-une-entree">Sérialiser une entrée</a></li>
+<li class="toctree-l2"><a class="reference internal" href="utilisation.html#intercepter-les-erreurs">Intercepter les erreurs</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="interface.html">Interface graphique</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="interface.html#lancer-l-interface">Lancer l’interface</a></li>
+<li class="toctree-l2"><a class="reference internal" href="interface.html#comptes-utilisateurs">Comptes utilisateurs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="interface.html#les-vues">Les vues</a></li>
+<li class="toctree-l2"><a class="reference internal" href="interface.html#avec-docker">Avec Docker</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">Référence de l’API</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="api/exceptions.html">Exceptions métier (<code class="docutils literal notranslate"><span class="pre">bujo.exceptions</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/models.html">Modèles des entrées (<code class="docutils literal notranslate"><span class="pre">bujo.models</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/journal.html">Organisation du journal (<code class="docutils literal notranslate"><span class="pre">bujo.journal</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/persistence.html">Sauvegarde et export (<code class="docutils literal notranslate"><span class="pre">bujo.persistence</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/display.html">Affichage texte (<code class="docutils literal notranslate"><span class="pre">bujo.display</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/logger.html">Journalisation (<code class="docutils literal notranslate"><span class="pre">bujo.logger</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/security.html">Sécurité et chiffrement (<code class="docutils literal notranslate"><span class="pre">bujo.security</span></code>)</a></li>
+</ul>
+</li>
+</ul>
+</div>
+<section id="index">
+<h2>Index<a class="headerlink" href="#index" title="Lien vers cette rubrique">¶</a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="genindex.html"><span class="std std-ref">Index</span></a></p></li>
+<li><p><a class="reference internal" href="py-modindex.html"><span class="std std-ref">Index du module</span></a></p></li>
+</ul>
+</section>
+</section>
+
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+<h1 class="logo"><a href="#">Bullet Journal (bujo)</a></h1>
+
+
+
+
+
+
+
+
+
+<search id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">Sommaire</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="utilisation.html">Utilisation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="interface.html">Interface graphique</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">Référence de l’API</a></li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="#">Documentation overview</a><ul>
+      <li>Next: <a href="installation.html" title="Chapitre suivant">Installation</a></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &#169;2026, Manohisoa MBELO NDRIAMANAMPY, Joseph KOUTO-MESSAN, Shems BOUDJEBINA.
+      
+      |
+      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 9.1.0</a>
+      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 1.0.0</a>
+      
+      |
+      <a href="_sources/index.rst.txt"
+          rel="nofollow">Page source</a>
+    </div>
+
+    
+
+    
+  </body>
+</html>

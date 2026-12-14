@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+
+<html lang="fr" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Interface graphique &#8212; Bullet Journal (bujo)</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=5ecbeea2" />
+    <link rel="stylesheet" type="text/css" href="_static/basic.css?v=b08954a9" />
+    <link rel="stylesheet" type="text/css" href="_static/alabaster.css?v=27fed22d" />
+    <script src="_static/documentation_options.js?v=a1a25f23"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/translations.js?v=e6b791cb"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Recherche" href="search.html" />
+    <link rel="next" title="Référence de l’API" href="api.html" />
+    <link rel="prev" title="Utilisation" href="utilisation.html" />
+   
+  <link rel="stylesheet" href="_static/custom.css" type="text/css" />
+  
+
+  
+  
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <section id="interface-graphique">
+<h1>Interface graphique<a class="headerlink" href="#interface-graphique" title="Lien vers cette rubrique">¶</a></h1>
+<p>L’interface Streamlit (<code class="docutils literal notranslate"><span class="pre">app/streamlit_app.py</span></code>) s’appuie uniquement sur
+l’API publique de <code class="docutils literal notranslate"><span class="pre">bujo</span></code> : elle ne contient aucune règle métier.</p>
+<section id="lancer-l-interface">
+<h2>Lancer l’interface<a class="headerlink" href="#lancer-l-interface" title="Lien vers cette rubrique">¶</a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;bujo-journal-ing1[gui]&quot;</span><span class="w">   </span><span class="c1"># ou : pip install -r requirements.txt</span>
+streamlit<span class="w"> </span>run<span class="w"> </span>app/streamlit_app.py
+</pre></div>
+</div>
+<p>L’application s’ouvre sur <a class="reference external" href="http://localhost:8501">http://localhost:8501</a>.</p>
+</section>
+<section id="comptes-utilisateurs">
+<h2>Comptes utilisateurs<a class="headerlink" href="#comptes-utilisateurs" title="Lien vers cette rubrique">¶</a></h2>
+<p>La page d’accueil propose deux onglets :</p>
+<ul class="simple">
+<li><p><strong>Se connecter</strong> : identifiant et mot de passe ;</p></li>
+<li><p><strong>Créer un compte</strong> : identifiant, mot de passe (deux fois) et nom du
+journal.</p></li>
+</ul>
+<p>Règles pour les comptes :</p>
+<ul class="simple">
+<li><p>l’identifiant fait de 1 à 32 caractères, parmi les lettres sans accent,
+les chiffres, <code class="docutils literal notranslate"><span class="pre">_</span></code> et <code class="docutils literal notranslate"><span class="pre">-</span></code> ;</p></li>
+<li><p>le mot de passe fait au moins 8 caractères.</p></li>
+</ul>
+<p>Les comptes sont gérés par <a class="reference internal" href="api/security.html#bujo.security.UserStore" title="bujo.security.UserStore"><code class="xref py py-class docutils literal notranslate"><span class="pre">UserStore</span></code></a>. Chaque
+journal est chiffré avec une clé dérivée du mot de passe et enregistré
+après chaque action. Le mot de passe reste seulement en mémoire, le temps
+de la session, et n’est jamais écrit sur le disque.</p>
+<p>Par défaut, les données sont rangées dans <code class="docutils literal notranslate"><span class="pre">~/.bujo</span></code>. Pour utiliser un
+autre dossier, définir la variable d’environnement <code class="docutils literal notranslate"><span class="pre">BUJO_DATA_DIR</span></code>.</p>
+</section>
+<section id="les-vues">
+<h2>Les vues<a class="headerlink" href="#les-vues" title="Lien vers cette rubrique">¶</a></h2>
+<ul class="simple">
+<li><p><strong>Jour</strong> : entrées d’une date, ajout de tâches, d’événements et de notes,
+migration de toutes les tâches en attente au lendemain.</p></li>
+<li><p><strong>Mois</strong> : entrées du mois regroupées par jour, migration au mois
+suivant.</p></li>
+<li><p><strong>Collections</strong> : création de collections thématiques et ajout
+d’entrées.</p></li>
+</ul>
+<p>Actions possibles sur chaque tâche en attente :</p>
+<ul class="simple">
+<li><p>la terminer ;</p></li>
+<li><p>l’abandonner ;</p></li>
+<li><p>la migrer vers une autre date ;</p></li>
+<li><p>la planifier dans un mois futur ;</p></li>
+<li><p>la supprimer.</p></li>
+</ul>
+<p>Toute entrée (tâche, événement ou note) peut aussi être modifiée avec le
+bouton crayon : un formulaire prérempli permet de changer son nom, sa
+description, son signifiant et, pour un événement, son heure. Pour changer
+une tâche de jour, on utilise la migration.</p>
+<p>Les cartes sont colorées selon le type d’entrée. Le volet latéral rappelle
+la légende des symboles et propose l’interrupteur <strong>Mode nuit</strong>, aussi
+présent sur la page de connexion : il passe l’interface en thème sombre
+pour toute la session. Chaque vue propose une « Version texte » produite
+par <a class="reference internal" href="api/display.html#module-bujo.display" title="bujo.display"><code class="xref py py-mod docutils literal notranslate"><span class="pre">bujo.display</span></code></a>.</p>
+</section>
+<section id="avec-docker">
+<h2>Avec Docker<a class="headerlink" href="#avec-docker" title="Lien vers cette rubrique">¶</a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>docker<span class="w"> </span>build<span class="w"> </span>-t<span class="w"> </span>bujo<span class="w"> </span>.
+docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>-p<span class="w"> </span><span class="m">8501</span>:8501<span class="w"> </span>-v<span class="w"> </span>bujo-data:/data<span class="w"> </span>bujo
+</pre></div>
+</div>
+<p>Les comptes et les journaux sont conservés dans le volume <code class="docutils literal notranslate"><span class="pre">bujo-data</span></code>.</p>
+</section>
+</section>
+
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+<h1 class="logo"><a href="index.html">Bullet Journal (bujo)</a></h1>
+
+
+
+
+
+
+
+
+
+<search id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">Sommaire</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="utilisation.html">Utilisation</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Interface graphique</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#lancer-l-interface">Lancer l’interface</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#comptes-utilisateurs">Comptes utilisateurs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#les-vues">Les vues</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#avec-docker">Avec Docker</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="api.html">Référence de l’API</a></li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="index.html">Documentation overview</a><ul>
+      <li>Previous: <a href="utilisation.html" title="Chapitre précédent">Utilisation</a></li>
+      <li>Next: <a href="api.html" title="Chapitre suivant">Référence de l’API</a></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &#169;2026, Manohisoa MBELO NDRIAMANAMPY, Joseph KOUTO-MESSAN, Shems BOUDJEBINA.
+      
+      |
+      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 9.1.0</a>
+      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 1.0.0</a>
+      
+      |
+      <a href="_sources/interface.rst.txt"
+          rel="nofollow">Page source</a>
+    </div>
+
+    
+
+    
+  </body>
+</html>

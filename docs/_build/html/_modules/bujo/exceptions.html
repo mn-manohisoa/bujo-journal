@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+
+<html lang="fr" data-content_root="../../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>bujo.exceptions &#8212; Bullet Journal (bujo)</title>
+    <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=5ecbeea2" />
+    <link rel="stylesheet" type="text/css" href="../../_static/basic.css?v=b08954a9" />
+    <link rel="stylesheet" type="text/css" href="../../_static/alabaster.css?v=27fed22d" />
+    <script src="../../_static/documentation_options.js?v=a1a25f23"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../_static/translations.js?v=e6b791cb"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Recherche" href="../../search.html" />
+   
+  <link rel="stylesheet" href="../../_static/custom.css" type="text/css" />
+  
+
+  
+  
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <h1>Code source de bujo.exceptions</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;Exceptions personnalisées de la bibliothèque bujo.</span>
+
+<span class="sd">Toutes les erreurs « métier » héritent de :class:`BujoError`, ce qui permet</span>
+<span class="sd">à une application de les intercepter d&#39;un seul coup avec ``except BujoError``.</span>
+
+<span class="sd">Example:</span>
+<span class="sd">    Interception de toute erreur métier lors de la création d&#39;une tâche::</span>
+
+<span class="sd">        from bujo.exceptions import BujoError</span>
+<span class="sd">        from bujo.models import Task</span>
+
+<span class="sd">        try:</span>
+<span class="sd">            task = Task(&quot;   &quot;)</span>
+<span class="sd">        except BujoError as exc:</span>
+<span class="sd">            print(f&quot;Erreur : {exc}&quot;)</span>
+<span class="sd">&quot;&quot;&quot;</span>
+
+
+<div class="viewcode-block" id="BujoError">
+<a class="viewcode-back" href="../../api/exceptions.html#bujo.exceptions.BujoError">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">BujoError</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Exception de base pour toutes les erreurs de la bibliothèque bujo.</span>
+
+<span class="sd">    Elle n&#39;est jamais levée directement : on lève toujours l&#39;une de ses</span>
+<span class="sd">    sous-classes, plus précise. Elle sert uniquement à intercepter</span>
+<span class="sd">    l&#39;ensemble des erreurs métier en un seul ``except``.</span>
+<span class="sd">    &quot;&quot;&quot;</span></div>
+
+
+
+<div class="viewcode-block" id="EmptyNameError">
+<a class="viewcode-back" href="../../api/exceptions.html#bujo.exceptions.EmptyNameError">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">EmptyNameError</span><span class="p">(</span><span class="n">BujoError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Levée lorsqu&#39;un nom est vide ou uniquement composé d&#39;espaces.</span>
+
+<span class="sd">    Levée aussi lorsque le nom fourni n&#39;est pas une chaîne de caractères,</span>
+<span class="sd">    notamment par ``validate_name`` et le setter ``Entry.name``.</span>
+<span class="sd">    &quot;&quot;&quot;</span></div>
+
+
+
+<div class="viewcode-block" id="InvalidDateError">
+<a class="viewcode-back" href="../../api/exceptions.html#bujo.exceptions.InvalidDateError">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">InvalidDateError</span><span class="p">(</span><span class="n">BujoError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Levée lorsqu&#39;une date, une heure ou une période est invalide.</span>
+
+<span class="sd">    Couvre les cas suivants : une valeur qui n&#39;est pas un ``date`` strict</span>
+<span class="sd">    (un ``datetime`` est refusé), une heure qui n&#39;est pas un ``time``, un</span>
+<span class="sd">    horodatage qui n&#39;est pas un ``datetime``, ou une date cible de</span>
+<span class="sd">    migration qui ne respecte pas les règles du contrat.</span>
+<span class="sd">    &quot;&quot;&quot;</span></div>
+
+
+
+<div class="viewcode-block" id="EntryNotFoundError">
+<a class="viewcode-back" href="../../api/exceptions.html#bujo.exceptions.EntryNotFoundError">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">EntryNotFoundError</span><span class="p">(</span><span class="n">BujoError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Levée lorsqu&#39;un identifiant d&#39;entrée est introuvable.</span>
+
+<span class="sd">    Destinée au gestionnaire du journal, lors d&#39;une recherche, d&#39;une</span>
+<span class="sd">    modification ou d&#39;une suppression par ``entry_id``.</span>
+<span class="sd">    &quot;&quot;&quot;</span></div>
+
+
+
+<div class="viewcode-block" id="InvalidStateTransitionError">
+<a class="viewcode-back" href="../../api/exceptions.html#bujo.exceptions.InvalidStateTransitionError">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">InvalidStateTransitionError</span><span class="p">(</span><span class="n">BujoError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Levée lors d&#39;un changement d&#39;état interdit sur une entrée.</span>
+
+<span class="sd">    Une tâche ne peut évoluer que depuis l&#39;état ``TODO`` : toute action</span>
+<span class="sd">    (``complete``, ``abandon``, ``mark_migrated``, ``mark_scheduled``) sur</span>
+<span class="sd">    une tâche déjà terminée, abandonnée, migrée ou planifiée lève cette</span>
+<span class="sd">    erreur. Ces mêmes actions appliquées à un événement ou à une note la</span>
+<span class="sd">    lèvent aussi.</span>
+<span class="sd">    &quot;&quot;&quot;</span></div>
+
+
+
+<div class="viewcode-block" id="CollectionError">
+<a class="viewcode-back" href="../../api/exceptions.html#bujo.exceptions.CollectionError">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">CollectionError</span><span class="p">(</span><span class="n">BujoError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Levée lorsqu&#39;une collection est inconnue ou déjà existante.</span>
+
+<span class="sd">    Destinée au gestionnaire du journal, lors de la création, de la</span>
+<span class="sd">    consultation ou de la suppression d&#39;une collection.</span>
+<span class="sd">    &quot;&quot;&quot;</span></div>
+
+
+
+<div class="viewcode-block" id="PersistenceError">
+<a class="viewcode-back" href="../../api/exceptions.html#bujo.exceptions.PersistenceError">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">PersistenceError</span><span class="p">(</span><span class="n">BujoError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Levée lors d&#39;une erreur d&#39;accès ou de format des données.</span>
+
+<span class="sd">    Couvre les échecs de lecture ou d&#39;écriture du fichier JSON, les</span>
+<span class="sd">    dictionnaires corrompus, incomplets ou aux valeurs invalides passés à</span>
+<span class="sd">    ``from_dict`` (nom vide compris), les types d&#39;entrée inconnus et les</span>
+<span class="sd">    identifiants invalides.</span>
+<span class="sd">    &quot;&quot;&quot;</span></div>
+
+
+
+<div class="viewcode-block" id="AuthenticationError">
+<a class="viewcode-back" href="../../api/exceptions.html#bujo.exceptions.AuthenticationError">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">AuthenticationError</span><span class="p">(</span><span class="n">BujoError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Levée lorsque l&#39;identifiant, le mot de passe ou le déchiffrement échoue.</span>
+
+<span class="sd">    Couvre les cas suivants : un identifiant utilisateur inexistant ou déjà</span>
+<span class="sd">    enregistré, un mot de passe vide ou incorrect, une tentative d&#39;ouverture</span>
+<span class="sd">    d&#39;un fichier chiffré appartenant à un autre utilisateur, ou un jeton de</span>
+<span class="sd">    chiffrement altéré.</span>
+<span class="sd">    &quot;&quot;&quot;</span></div>
+
+</pre></div>
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+<h1 class="logo"><a href="../../index.html">Bullet Journal (bujo)</a></h1>
+
+
+
+
+
+
+
+
+
+<search id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="../../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">Sommaire</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../utilisation.html">Utilisation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../interface.html">Interface graphique</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api.html">Référence de l’API</a></li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="../../index.html">Documentation overview</a><ul>
+  <li><a href="../index.html">Code du module</a><ul>
+  </ul></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &#169;2026, Manohisoa MBELO NDRIAMANAMPY, Joseph KOUTO-MESSAN, Shems BOUDJEBINA.
+      
+      |
+      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 9.1.0</a>
+      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 1.0.0</a>
+      
+    </div>
+
+    
+
+    
+  </body>
+</html>

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+
+<html lang="fr" data-content_root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Journalisation (bujo.logger) &#8212; Bullet Journal (bujo)</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=5ecbeea2" />
+    <link rel="stylesheet" type="text/css" href="../_static/basic.css?v=b08954a9" />
+    <link rel="stylesheet" type="text/css" href="../_static/alabaster.css?v=27fed22d" />
+    <script src="../_static/documentation_options.js?v=a1a25f23"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/translations.js?v=e6b791cb"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Recherche" href="../search.html" />
+    <link rel="next" title="Sécurité et chiffrement (bujo.security)" href="security.html" />
+    <link rel="prev" title="Affichage texte (bujo.display)" href="display.html" />
+   
+  <link rel="stylesheet" href="../_static/custom.css" type="text/css" />
+  
+
+  
+  
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <section id="module-bujo.logger">
+<span id="journalisation-bujo-logger"></span><h1>Journalisation (<code class="docutils literal notranslate"><span class="pre">bujo.logger</span></code>)<a class="headerlink" href="#module-bujo.logger" title="Lien vers cette rubrique">¶</a></h1>
+<p>Configuration de la journalisation de la bibliothèque.</p>
+<p>Les modules de la bibliothèque obtiennent leur logger avec
+<code class="docutils literal notranslate"><span class="pre">logging.getLogger(__name__)</span></code> et n’installent aucun gestionnaire :
+c’est l’application qui appelle <a class="reference internal" href="#bujo.logger.setup_logger" title="bujo.logger.setup_logger"><code class="xref py py-func docutils literal notranslate"><span class="pre">setup_logger()</span></code></a> pour choisir où
+écrire les logs.</p>
+<dl class="py data">
+<dt class="sig sig-object py" id="bujo.logger.DEBUG_LOG_NAME">
+<span class="sig-prename descclassname"><span class="pre">bujo.logger.</span></span><span class="sig-name descname"><span class="pre">DEBUG_LOG_NAME</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'debug.log'</span></span><a class="headerlink" href="#bujo.logger.DEBUG_LOG_NAME" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Nom du fichier qui reçoit tous les messages (niveau DEBUG et supérieur)</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="bujo.logger.ERROR_LOG_NAME">
+<span class="sig-prename descclassname"><span class="pre">bujo.logger.</span></span><span class="sig-name descname"><span class="pre">ERROR_LOG_NAME</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'error.log'</span></span><a class="headerlink" href="#bujo.logger.ERROR_LOG_NAME" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Nom du fichier qui reçoit les messages d’erreur (niveau ERROR et CRITICAL)</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="bujo.logger.LOG_FORMAT">
+<span class="sig-prename descclassname"><span class="pre">bujo.logger.</span></span><span class="sig-name descname"><span class="pre">LOG_FORMAT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'%(asctime)s</span> <span class="pre">|</span> <span class="pre">%(levelname)-8s</span> <span class="pre">|</span> <span class="pre">%(name)s</span> <span class="pre">|</span> <span class="pre">%(message)s'</span></span><a class="headerlink" href="#bujo.logger.LOG_FORMAT" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Format commun des deux fichiers.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="bujo.logger.setup_logger">
+<span class="sig-prename descclassname"><span class="pre">bujo.logger.</span></span><span class="sig-name descname"><span class="pre">setup_logger</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'bujo'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log_dir</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'logs'</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Logger</span></span></span><a class="reference internal" href="../_modules/bujo/logger.html#setup_logger"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.logger.setup_logger" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Configure et retourne le logger de la bibliothèque.</p>
+<p>Deux fichiers sont écrits dans <code class="docutils literal notranslate"><span class="pre">log_dir</span></code> : <code class="docutils literal notranslate"><span class="pre">debug.log</span></code> (tous les
+messages) et <code class="docutils literal notranslate"><span class="pre">error.log</span></code> (ERROR et CRITICAL uniquement). La fonction
+peut être appelée plusieurs fois sans dupliquer les lignes : les
+gestionnaires installés lors d’un appel précédent sont remplacés.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name</strong> – nom du logger (par défaut <code class="docutils literal notranslate"><span class="pre">bujo</span></code>)</p></li>
+<li><p><strong>log_dir</strong> – dossier des fichiers de log (créé s’il n’existe pas).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>Le logger configuré.</p>
+</dd>
+<dt class="field-odd">Lève<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="exceptions.html#bujo.exceptions.PersistenceError" title="bujo.exceptions.PersistenceError"><strong>PersistenceError</strong></a> – si le dossier ou les fichiers de log sont inaccessibles.</p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+<h1 class="logo"><a href="../index.html">Bullet Journal (bujo)</a></h1>
+
+
+
+
+
+
+
+
+
+<search id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">Sommaire</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../utilisation.html">Utilisation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../interface.html">Interface graphique</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">Référence de l’API</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="exceptions.html">Exceptions métier (<code class="docutils literal notranslate"><span class="pre">bujo.exceptions</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models.html">Modèles des entrées (<code class="docutils literal notranslate"><span class="pre">bujo.models</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="journal.html">Organisation du journal (<code class="docutils literal notranslate"><span class="pre">bujo.journal</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="persistence.html">Sauvegarde et export (<code class="docutils literal notranslate"><span class="pre">bujo.persistence</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="display.html">Affichage texte (<code class="docutils literal notranslate"><span class="pre">bujo.display</span></code>)</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">Journalisation (<code class="docutils literal notranslate"><span class="pre">bujo.logger</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="security.html">Sécurité et chiffrement (<code class="docutils literal notranslate"><span class="pre">bujo.security</span></code>)</a></li>
+</ul>
+</li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="../index.html">Documentation overview</a><ul>
+  <li><a href="../api.html">Référence de l’API</a><ul>
+      <li>Previous: <a href="display.html" title="Chapitre précédent">Affichage texte (<code class="docutils literal notranslate"><span class="pre">bujo.display</span></code>)</a></li>
+      <li>Next: <a href="security.html" title="Chapitre suivant">Sécurité et chiffrement (<code class="docutils literal notranslate"><span class="pre">bujo.security</span></code>)</a></li>
+  </ul></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &#169;2026, Manohisoa MBELO NDRIAMANAMPY, Joseph KOUTO-MESSAN, Shems BOUDJEBINA.
+      
+      |
+      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 9.1.0</a>
+      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 1.0.0</a>
+      
+      |
+      <a href="../_sources/api/logger.rst.txt"
+          rel="nofollow">Page source</a>
+    </div>
+
+    
+
+    
+  </body>
+</html>

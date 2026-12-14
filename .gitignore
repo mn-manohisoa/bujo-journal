@@ -21,9 +21,8 @@ ENV/
 htmlcov/
 coverage.xml
 
-# Documentation générée par Sphinx (on garde les sources docs/, pas le build)
-docs/build/
-docs/_build/
+# Données d'exécution locales (comptes utilisateurs et journaux chiffrés)
+data/
 
 # Éditeurs et systèmes d'exploitation
 .vscode/
@@ -31,4 +30,4 @@ docs/_build/
 .DS_Store
 Thumbs.db
 
-# NB : le dossier logs/ est volontairement versionné (livrable demandé).
+# NB : le dossier logs/ et docs/_build/html/ sont volontairement versionnés.

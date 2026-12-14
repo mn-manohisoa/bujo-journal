@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+
+<html lang="fr" data-content_root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Affichage texte (bujo.display) &#8212; Bullet Journal (bujo)</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=5ecbeea2" />
+    <link rel="stylesheet" type="text/css" href="../_static/basic.css?v=b08954a9" />
+    <link rel="stylesheet" type="text/css" href="../_static/alabaster.css?v=27fed22d" />
+    <script src="../_static/documentation_options.js?v=a1a25f23"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/translations.js?v=e6b791cb"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Recherche" href="../search.html" />
+    <link rel="next" title="Journalisation (bujo.logger)" href="logger.html" />
+    <link rel="prev" title="Sauvegarde et export (bujo.persistence)" href="persistence.html" />
+   
+  <link rel="stylesheet" href="../_static/custom.css" type="text/css" />
+  
+
+  
+  
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <section id="module-bujo.display">
+<span id="affichage-texte-bujo-display"></span><h1>Affichage texte (<code class="docutils literal notranslate"><span class="pre">bujo.display</span></code>)<a class="headerlink" href="#module-bujo.display" title="Lien vers cette rubrique">¶</a></h1>
+<p>Affichage texte du journal avec les symboles du rapid logging.</p>
+<p>Les fonctions de ce module ne modifient jamais les données : elles
+transforment des entrées et des logs en chaînes de caractères prêtes à
+être affichées dans un terminal.</p>
+<dl class="py function">
+<dt class="sig sig-object py" id="bujo.display.format_entry">
+<span class="sig-prename descclassname"><span class="pre">bujo.display.</span></span><span class="sig-name descname"><span class="pre">format_entry</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">entry</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="models.html#bujo.models.Entry" title="bujo.models.Entry"><span class="pre">Entry</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference internal" href="../_modules/bujo/display.html#format_entry"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.display.format_entry" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Met en forme une entrée sur une ligne : <code class="docutils literal notranslate"><span class="pre">[signifiant</span> <span class="pre">]symbole</span> <span class="pre">nom</span></code>.</p>
+<p>Un événement avec une heure s’affiche <code class="docutils literal notranslate"><span class="pre">○</span> <span class="pre">09:30</span> <span class="pre">nom</span></code>. Le nom d’une
+tâche abandonnée est barré : <code class="docutils literal notranslate"><span class="pre">•</span> <span class="pre">~~nom~~</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>entry</strong> – Tâche, événement ou note à afficher.</p>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>La ligne de rapid logging correspondant à l’entrée.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="bujo.display.format_daily_log">
+<span class="sig-prename descclassname"><span class="pre">bujo.display.</span></span><span class="sig-name descname"><span class="pre">format_daily_log</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">daily_log</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="journal.html#bujo.journal.DailyLog" title="bujo.journal.DailyLog"><span class="pre">DailyLog</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference internal" href="../_modules/bujo/display.html#format_daily_log"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.display.format_daily_log" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Met en forme le log d’un jour : titre, entrées, tâches en attente.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>daily_log</strong> – Vue du jour fournie par le <code class="docutils literal notranslate"><span class="pre">Journal</span></code>.</p>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>Le texte du Daily Log, une entrée par ligne.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="bujo.display.format_monthly_log">
+<span class="sig-prename descclassname"><span class="pre">bujo.display.</span></span><span class="sig-name descname"><span class="pre">format_monthly_log</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">monthly_log</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="journal.html#bujo.journal.MonthlyLog" title="bujo.journal.MonthlyLog"><span class="pre">MonthlyLog</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference internal" href="../_modules/bujo/display.html#format_monthly_log"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.display.format_monthly_log" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Met en forme le log d’un mois : titre, puis les jours avec entrées.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>monthly_log</strong> – Vue du mois fournie par le <code class="docutils literal notranslate"><span class="pre">Journal</span></code>.</p>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>le mois en titre, chaque jour ayant des
+entrées sous forme de bloc, puis le nombre de tâches en attente.</p>
+</dd>
+<dt class="field-odd">Type renvoyé<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Le texte du Monthly Log</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="bujo.display.format_collection">
+<span class="sig-prename descclassname"><span class="pre">bujo.display.</span></span><span class="sig-name descname"><span class="pre">format_collection</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">collection</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="journal.html#bujo.journal.Collection" title="bujo.journal.Collection"><span class="pre">Collection</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">entries</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="models.html#bujo.models.Entry" title="bujo.models.Entry"><span class="pre">Entry</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference internal" href="../_modules/bujo/display.html#format_collection"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.display.format_collection" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Met en forme une collection : nom, description éventuelle, entrées.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Paramètres<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>collection</strong> – Collection à afficher.</p></li>
+<li><p><strong>entries</strong> – Entrées rattachées à cette collection.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Renvoie<span class="colon">:</span></dt>
+<dd class="field-even"><p>Le texte de la collection, une entrée par ligne.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="bujo.display.format_legend">
+<span class="sig-prename descclassname"><span class="pre">bujo.display.</span></span><span class="sig-name descname"><span class="pre">format_legend</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">str</span></span></span><a class="reference internal" href="../_modules/bujo/display.html#format_legend"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#bujo.display.format_legend" title="Lien vers cette définition">¶</a></dt>
+<dd><p>Construit le rappel des symboles du rapid logging.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Renvoie<span class="colon">:</span></dt>
+<dd class="field-odd"><p>un symbole et sa signification par ligne.</p>
+</dd>
+<dt class="field-even">Type renvoyé<span class="colon">:</span></dt>
+<dd class="field-even"><p>La légende</p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="Main">
+        <div class="sphinxsidebarwrapper">
+<h1 class="logo"><a href="../index.html">Bullet Journal (bujo)</a></h1>
+
+
+
+
+
+
+
+
+
+<search id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</search>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">Sommaire</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../utilisation.html">Utilisation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../interface.html">Interface graphique</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">Référence de l’API</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="exceptions.html">Exceptions métier (<code class="docutils literal notranslate"><span class="pre">bujo.exceptions</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models.html">Modèles des entrées (<code class="docutils literal notranslate"><span class="pre">bujo.models</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="journal.html">Organisation du journal (<code class="docutils literal notranslate"><span class="pre">bujo.journal</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="persistence.html">Sauvegarde et export (<code class="docutils literal notranslate"><span class="pre">bujo.persistence</span></code>)</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">Affichage texte (<code class="docutils literal notranslate"><span class="pre">bujo.display</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="logger.html">Journalisation (<code class="docutils literal notranslate"><span class="pre">bujo.logger</span></code>)</a></li>
+<li class="toctree-l2"><a class="reference internal" href="security.html">Sécurité et chiffrement (<code class="docutils literal notranslate"><span class="pre">bujo.security</span></code>)</a></li>
+</ul>
+</li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="../index.html">Documentation overview</a><ul>
+  <li><a href="../api.html">Référence de l’API</a><ul>
+      <li>Previous: <a href="persistence.html" title="Chapitre précédent">Sauvegarde et export (<code class="docutils literal notranslate"><span class="pre">bujo.persistence</span></code>)</a></li>
+      <li>Next: <a href="logger.html" title="Chapitre suivant">Journalisation (<code class="docutils literal notranslate"><span class="pre">bujo.logger</span></code>)</a></li>
+  </ul></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &#169;2026, Manohisoa MBELO NDRIAMANAMPY, Joseph KOUTO-MESSAN, Shems BOUDJEBINA.
+      
+      |
+      Powered by <a href="https://www.sphinx-doc.org/">Sphinx 9.1.0</a>
+      &amp; <a href="https://alabaster.readthedocs.io">Alabaster 1.0.0</a>
+      
+      |
+      <a href="../_sources/api/display.rst.txt"
+          rel="nofollow">Page source</a>
+    </div>
+
+    
+
+    
+  </body>
+</html>
