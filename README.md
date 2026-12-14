@@ -1,186 +1,267 @@
-<h1 align="center">📓 Bullet Journal</h1>
+# bujo-journal
 
-<p align="center">
-  Une bibliothèque Python et une application web pour tenir son
-  <strong>Bullet Journal</strong>, selon la méthode du <em>rapid logging</em>.
-</p>
+Bibliothèque Python de gestion d'un **Bullet Journal** inspirée de la méthode de Ryder Carroll,
+accompagnée d'une **interface web Streamlit multi-utilisateurs chiffrée**, d'une
+conteneurisation **Docker** et d'un pipeline **CI/CD** automatisé vers **PyPI**.
 
-<p align="center">
-  <a href="https://github.com/mn-manohisoa/bujo-journal/actions/workflows/ci.yml"><img src="https://github.com/mn-manohisoa/bujo-journal/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://pypi.org/project/bujo-journal-ing1/"><img src="https://img.shields.io/pypi/v/bujo-journal-ing1" alt="PyPI"></a>
-  <a href="https://pypi.org/project/bujo-journal-ing1/"><img src="https://img.shields.io/pypi/pyversions/bujo-journal-ing1" alt="Python"></a>
-  <a href="https://github.com/mn-manohisoa/bujo-journal/blob/main/LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue" alt="Licence MIT"></a>
-</p>
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/mn-manohisoa/bujo-journal/main/docs/images/apercu-clair.jpg" alt="Vue du jour, thème clair" width="49%">
-  <img src="https://raw.githubusercontent.com/mn-manohisoa/bujo-journal/main/docs/images/apercu-nuit.jpg" alt="Vue du jour, mode nuit" width="49%">
-</p>
+* **Auteurs :** Manohisoa MBELO NDRIAMANAMPY, Joseph KOUTO-MESSAN, Shems BOUDJEBINA
+* **Dépôt GitHub :** <https://github.com/mn-manohisoa/bujo-journal>
+* **Package PyPI :** `bujo-journal-ing1` (import Python : `import bujo`)
+* **Licence :** MIT (voir le fichier [`LICENSE`](LICENSE))
+* **Compatibilité :** Python >= 3.10 (testé sur 3.10, 3.11 et 3.12)
 
 ---
 
-## En bref
+## Fonctionnalités
 
-- **Rapid logging** : tâches `•`, événements `○` et notes `–`, avec les
-  signifiants priorité `*` et idée `!`.
-- **Organisation** : Daily Log, Monthly Log, Future Log, collections, index
-  et recherche.
-- **Cycle de vie des tâches** : terminer, abandonner, migrer vers un autre
-  jour ou un autre mois, planifier dans le futur.
-- **Sauvegarde** : JSON (sans `pickle`) et export Markdown.
-- **Comptes sécurisés** : mots de passe hachés (PBKDF2) et journaux chiffrés
-  (Fernet).
-- **Interface web** : connexion, vues jour, mois et collections, modification
-  des entrées, mode nuit.
+### Cœur de la bibliothèque (`bujo/`)
+
+* **Gestion des entrées (`bujo.models`) :** tâches (`•`), événements (`○`) et notes (`–`) dotés
+  d'un identifiant unique (`uuid4`) et de signifiants (`*` priorité, `!` idée).
+* **Cycle de vie complet :** états `TODO` (`•`), `DONE` (`×`), `MIGRATED` (`>`),
+  `SCHEDULED` (`<`) et `ABANDONED` avec validation stricte des transitions.
+* **Vues et organisation (`bujo.journal`) :** *Daily Log*, *Monthly Log*, *Future Log*,
+  *Collections* personnalisées et *Index* global.
+* **Migrations :** report d'une tâche ou d'une journée entière vers un jour ou un mois ultérieur,
+  et planification sur les mois à venir.
+* **Rendu texte (`bujo.display`) :** affichage formaté respectant les symboles du
+  *rapid logging* et légende complète.
+* **Persistance et recherche (`bujo.persistence`, `bujo.journal`) :** sauvegarde et rechargement
+  JSON sécurisé (sans `pickle`), export Markdown des logs quotidiens et mensuels, et recherche
+  multicritère (`Journal.search()`).
+* **Journalisation et exceptions (`bujo.logger`, `bujo.exceptions`) :** hiérarchie d'exceptions
+  métier dédiées et double routage des logs vers `logs/debug.log` (trace complète) et
+  `logs/error.log` (erreurs `ERROR`/`CRITICAL`).
+
+### Extensions réalisées (Bonus & « Pour aller plus loin »)
+
+* **Interface graphique web (`app/streamlit_app.py`) :** application interactive Streamlit
+  proposant la vue du jour (*Daily Log*), la vue du mois (*Monthly Log*), le *Future Log*,
+  l'*Index*, les *Collections* et un assistant de revue/migration.
+* **Authentification multi-utilisateurs et chiffrement (`bujo.security`) :** gestion des comptes
+  utilisateurs (`UserStore` avec hachage `PBKDF2-HMAC-SHA256` + sel aléatoire) et chiffrement
+  symétrique des journaux sauvegardés (`Fernet` / `cryptography`).
+* **Conteneurisation (`Dockerfile`, `.dockerignore`) :** exécution isolée de l'application web
+  Streamlit avec persistance des comptes via volume `/data`, ainsi que des tests et de la démo.
+* **Packaging et déploiement continu (`pyproject.toml`, `.github/workflows/cd.yml`) :**
+  publication automatisée sur TestPyPI puis PyPI à partir des tags Git `v*`.
+
+---
+
+## Structure du projet
+
+```text
+bujo-journal/
+├── .github/workflows/
+│   ├── ci.yml                # Intégration continue (lint, tests Python 3.10-3.12, Sphinx)
+│   └── cd.yml                # Déploiement continu (tests, vérification du tag, TestPyPI, PyPI)
+├── .streamlit/config.toml    # Thème personnalisé de l'interface web Streamlit
+├── app/
+│   └── streamlit_app.py      # Application graphique web (vues jour, mois, collections, revue)
+├── bujo/
+│   ├── __init__.py           # Point d'entrée public et source unique de vérité (__version__)
+│   ├── display.py            # Formatage texte avec les symboles du rapid logging
+│   ├── exceptions.py         # Hiérarchie d'exceptions personnalisées (BujoError)
+│   ├── journal.py            # Logs, Collections, Index, migrations et recherche multicritère
+│   ├── logger.py             # Configuration des fichiers logs/debug.log et logs/error.log
+│   ├── models.py             # Classe abstraite Entry, Task, Event, Note, enums
+│   ├── persistence.py        # Sauvegarde/chargement JSON et export Markdown
+│   ├── py.typed              # Marqueur PEP 561 pour le typage statique
+│   └── security.py           # Authentification multi-utilisateurs et chiffrement Fernet
+├── docs/                     # Sources Sphinx (.rst, conf.py) et build HTML (docs/_build/html/)
+├── examples/
+│   └── demo.py               # Scénario complet de démonstration et génération des logs
+├── logs/
+│   ├── debug.log             # Trace détaillée générée par examples/demo.py
+│   └── error.log             # Erreurs simulées capturées par examples/demo.py
+├── tests/                    # Suite complète de tests unitaires pytest (couverture > 99 %)
+├── Dockerfile                # Image Docker prête pour l'interface web, les tests et la démo
+├── .dockerignore             # Exclusions lors de la construction de l'image Docker
+├── pyproject.toml            # Métadonnées PEP 621 du package PyPI et configuration pytest/coverage
+├── requirements.txt          # Dépendances de développement, de test et d'interface graphique
+├── environment.yml           # Environnement Conda reproductible
+├── CONTRAT_NOMMAGE.md        # Contrat d'architecture et conventions de nommage de l'équipe
+├── GUIDE_EQUIPE.md           # Workflow Git, branches, PR et répartition des tâches
+├── CHANGELOG.md              # Historique des versions du projet
+└── LICENSE                   # Licence MIT du projet
+```
+
+---
 
 ## Installation
 
-Python 3.10 ou plus.
+### 1. Depuis PyPI (utilisation de la bibliothèque)
 
 ```bash
-pip install bujo-journal-ing1          # la bibliothèque
-pip install "bujo-journal-ing1[gui]"   # avec l'interface web
+# Installation de la bibliothèque principale
+pip install bujo-journal-ing1
+
+# Installation avec le support de l'interface graphique Streamlit
+pip install "bujo-journal-ing1[gui]"
 ```
 
-Le paquet s'importe sous le nom `bujo`.
+### 2. Depuis le dépôt GitHub (développement et tests)
 
-## Démarrage rapide
+```bash
+git clone https://github.com/mn-manohisoa/bujo-journal.git
+cd bujo-journal
+
+# Création et activation d'un environnement virtuel
+python3 -m venv .venv
+source .venv/bin/activate
+
+# Installation en mode éditable avec toutes les dépendances (tests, lint, docs, GUI)
+pip install -e ".[dev]"
+# ou : pip install -r requirements.txt
+```
+
+*(Avec **Conda** : `conda env create -f environment.yml && conda activate bujo`).*
+
+---
+
+## Utilisation
+
+### En Python (bibliothèque)
 
 ```python
-from datetime import time, timedelta
+from datetime import date
+import bujo
 
-from bujo import Journal, Signifier, format_daily_log, save_journal_to_json
+# Création du journal et ajout d'entrées
+journal = bujo.Journal("Mon Bullet Journal")
+tache = journal.add_task(
+    "Préparer la soutenance ING1",
+    description="Vérifier les tests, la documentation et la démo",
+    signifier=bujo.Signifier.PRIORITY,
+)
+journal.add_event("Soutenance finale", event_date=date(2026, 12, 16))
+journal.add_note("Tester l'installation depuis PyPI", signifier=bujo.Signifier.IDEA)
 
-journal = Journal("Mon journal")
-today = journal.today
-
-rapport = journal.add_task("Rendre le rapport", signifier=Signifier.PRIORITY)
-courses = journal.add_task("Faire les courses")
-journal.add_event("Soutenance", today, event_time=time(9, 30))
-journal.add_note("Essayer un thème sombre", signifier=Signifier.IDEA)
-
-journal.complete_task(rapport.entry_id)
-journal.migrate_task_to_day(courses.entry_id, today + timedelta(days=1))
-
-print(format_daily_log(journal.get_daily_log(today)))
-save_journal_to_json(journal, "journal.json")
+# Complétion d'une tâche et affichage du log du jour
+journal.complete_task(tache.entry_id)
+print(bujo.format_daily_log(journal.get_daily_log(journal.today)))
 ```
 
-```text
-Dimanche 13 décembre 2026
-  * × Rendre le rapport
-  > Faire les courses
-  ○ 09:30 Soutenance
-  ! – Essayer un thème sombre
-Tâches en attente : 0
-```
-
-Toutes les erreurs métier héritent de `BujoError`. La référence complète de
-l'API est dans la [documentation](#documentation).
-
-## Interface web
+### Interface graphique web (Streamlit)
 
 ```bash
 streamlit run app/streamlit_app.py
 ```
 
-L'application s'ouvre sur <http://localhost:8501>. Créez un compte, puis
-tenez votre journal depuis les onglets **Jour**, **Mois** et
-**Collections**.
+L'application démarre sur <http://localhost:8501> et permet :
 
-- Chaque journal est chiffré avec le mot de passe de son propriétaire. Un
-  mot de passe oublié ne peut pas être récupéré.
-- Les données sont rangées dans `~/.bujo`. Pour changer de dossier, définir
-  la variable d'environnement `BUJO_DATA_DIR`.
+* de créer un compte utilisateur ou de se connecter (journaux sauvegardés et chiffrés localement
+  dans le dossier `data/`, configurable via la variable d'environnement `BUJO_DATA_DIR`) ;
+* de gérer les entrées au quotidien (*Daily Log*), au mois (*Monthly Log*), sur le long terme
+  (*Future Log*, *Index*), dans des *Collections* dédiées et via l'assistant de migration.
 
-Avec Docker :
+### Scénario de démonstration et génération des logs
 
 ```bash
-docker build -t bujo .
-docker run --rm -p 8501:8501 -v bujo-data:/data bujo
+python -m examples.demo
 ```
 
-## Les symboles
+Ce script exécute l'ensemble des fonctionnalités (création d'entrées, transitions d'état,
+migrations, collections, sauvegarde/rechargement JSON, export Markdown et gestion des erreurs)
+et met à jour `logs/debug.log` et `logs/error.log`.
 
-| Symbole | Sens | | Symbole | Sens |
-|:---:|---|---|:---:|---|
-| `•` | tâche à faire | | `○` | événement |
-| `×` | tâche terminée | | `–` | note |
-| `>` | tâche migrée | | `*` | priorité |
-| `<` | tâche planifiée | | `!` | idée |
-| ~~barré~~ | tâche abandonnée | | | |
+---
 
-## Développement
+## Utilisation avec Docker
+
+Le `Dockerfile` embarque l'application web Streamlit, le cœur `bujo/`, les tests et la démo :
 
 ```bash
-git clone https://github.com/mn-manohisoa/bujo-journal.git
-cd bujo-journal
-pip install -e ".[dev]"
+# 1. Construire l'image Docker
+docker build -t bujo-journal:latest .
+
+# 2. Lancer l'interface web sur http://localhost:8501 avec persistance des comptes (/data)
+docker run --rm -p 8501:8501 -v "$(pwd)/data:/data" bujo-journal:latest
+
+# 3. Exécuter la suite de tests et le scénario de démonstration dans le conteneur
+docker run --rm bujo-journal:latest sh -c "pytest && python -m examples.demo"
 ```
 
-| Commande | Rôle |
-|---|---|
-| `pytest --cov=bujo` | tests, couverture minimale 90 % |
-| `flake8 bujo app tests examples` | style PEP 8 |
-| `pydocstyle bujo app tests examples` | docstrings (convention Google) |
-| `python examples/demo.py` | démonstration, écrit les logs dans `logs/` |
+---
 
-La CI GitHub Actions lance ces contrôles à chaque push, sous Python 3.10,
-3.11 et 3.12.
+## Qualité du code, tests et documentation
 
-### Documentation
+### Vérification du style et exécution des tests
 
 ```bash
-sphinx-build -W -b html docs docs/_build/html
+# Contrôle PEP 8 (lignes <= 99 caractères) et docstrings (convention Google)
+flake8 bujo app tests examples
+pydocstyle bujo app tests examples
+
+# Exécution des tests unitaires et mesure de la couverture (seuil minimal : 90 %)
+pytest --cov=bujo --cov-report=term-missing
 ```
 
-La documentation (installation, utilisation, interface et référence de
-l'API) s'ouvre ensuite dans `docs/_build/html/index.html`.
+### Documentation Sphinx et documentation interne
 
-### Publier une version
+Les pages HTML précompilées sont directement consultables en ouvrant `docs/_build/html/index.html`
+dans un navigateur. Pour régénérer la documentation depuis les sources `.rst` :
 
-1. Mettre à jour `__version__` dans `bujo/__init__.py` et le
-   [CHANGELOG](https://github.com/mn-manohisoa/bujo-journal/blob/main/CHANGELOG.md).
-2. Fusionner `dev` dans `main` par Pull Request.
-3. Pousser un tag sur `main` :
+```bash
+sphinx-build -b html docs docs/_build/html
+```
 
-   ```bash
-   git tag -a v1.2.3 -m "Version 1.2.3"
-   git push origin v1.2.3
+Les conventions d'équipe et l'historique du projet sont également disponibles à la racine :
+
+* [`CONTRAT_NOMMAGE.md`](CONTRAT_NOMMAGE.md) : architecture, signatures et conventions PEP 8 ;
+* [`GUIDE_EQUIPE.md`](GUIDE_EQUIPE.md) : organisation Git, branches et revue de code ;
+* [`CHANGELOG.md`](CHANGELOG.md) : suivi des versions livrées.
+
+---
+
+## Publier une nouvelle version (Pipeline CD)
+
+Le projet suit le **versioning sémantique (SemVer)** au format `MAJEUR.MINEUR.CORRECTIF`
+(par exemple `0.1.1`, `1.0.0`) :
+
+* **MAJEUR :** modification incompatible avec les versions précédentes de l'API ;
+* **MINEUR :** ajout de nouvelles fonctionnalités rétrocompatibles ;
+* **CORRECTIF :** correction de bugs rétrocompatible.
+
+> **Important :** PyPI et TestPyPI interdisent de republier un numéro de version déjà existant.
+> Toute nouvelle release nécessite d'incrémenter `__version__` avant de poser un tag.
+
+### Procédure de déploiement automatique
+
+1. **Mettre à jour le numéro de version** dans `bujo/__init__.py` (unique source de vérité lue
+   dynamiquement par `pyproject.toml`), par exemple :
+
+   ```python
+   __version__ = "1.0.0"
    ```
 
-Le tag déclenche la publication sur TestPyPI puis sur PyPI, après les tests
-et après avoir vérifié que le tag correspond à `__version__`. PyPI refuse de
-republier une version existante.
+2. **Commiter et fusionner** la modification sur la branche `main` via une Pull Request relue
+   (en vérifiant que le workflow `CI` passe au vert).
 
-### Organisation du code
+3. **Créer et pousser le tag Git** correspondant exactement à `__version__` :
 
-```text
-bujo/
-├── models.py       entrées, états des tâches, signifiants
-├── journal.py      Journal, logs, collections, index, recherche
-├── display.py      affichage texte avec les symboles
-├── persistence.py  JSON et export Markdown
-├── security.py     comptes, hachage, chiffrement
-├── logger.py       fichiers de log
-└── exceptions.py   BujoError et exceptions métier
-app/                interface Streamlit
-tests/              tests pytest
-docs/               documentation Sphinx
-examples/           script de démonstration
-```
+   ```bash
+   git checkout main
+   git pull origin main
+   git tag v1.0.0
+   git push origin v1.0.0
+   ```
 
-## Équipe
+4. **Suivre le pipeline CD** dans l'onglet **Actions** du dépôt GitHub
+   (`CD - Publication PyPI`) :
+   * exécution complète de la suite de tests `pytest` ;
+   * vérification que le tag `vX.Y.Z` correspond exactement à `bujo.__version__` ;
+   * construction des archives (`.whl` et `.tar.gz`) et contrôle via `twine check` ;
+   * publication automatique sur **TestPyPI** (`TEST_PYPI_API_TOKEN`), puis sur **PyPI**
+     (`PYPI_API_TOKEN`).
 
-Projet ING1, réalisé par :
+---
 
-- **Manohisoa MBELO NDRIAMANAMPY** : sauvegarde, logs, sécurité, Docker,
-  CI/CD et publication ;
-- **Joseph KOUTO-MESSAN** : modèles, affichage, interface web et
-  documentation ;
-- **Shems BOUDJEBINA** : journal, migrations, collections, recherche et
-  modification des entrées.
+## Équipe et Licence
 
-## Licence
-
-[MIT](https://github.com/mn-manohisoa/bujo-journal/blob/main/LICENSE)
+* **Équipe de développement (ING1) :**
+  * Manohisoa MBELO NDRIAMANAMPY
+  * Joseph KOUTO-MESSAN
+  * Shems BOUDJEBINA
+* **Licence :** Ce projet est distribué sous licence **MIT**. Consultez le fichier
+  [`LICENSE`](LICENSE) pour plus de détails.
